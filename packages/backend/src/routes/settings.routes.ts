@@ -4,44 +4,42 @@
  * GET  /api/settings - Get settings
  * PUT  /api/settings - Update settings
  * POST /api/settings/storage-path - Change storage path (migrate data)
+ * POST /api/settings/reset - Reset all data
  */
 
 import { Router, Request, Response, NextFunction } from 'express';
 import type { StorageService } from '../services/storage.service.js';
-import type { SettingsDto, UpdateSettingsDto, SettingsResponseDto } from '@crm-local/shared';
+import { BackupService } from '../services/backup.service.js';
+import type {
+  SettingsDto,
+  UpdateSettingsDto,
+  SettingsResponseDto,
+  ChangeStoragePathResponseDto,
+  ResetDataResponseDto,
+} from '@crm-local/shared';
 import { DEFAULT_SETTINGS } from '@crm-local/shared';
+import { badRequest } from '../middleware/error-handler.js';
+import { assertSettingsPayload } from '../utils/validation.js';
 
 interface ChangeStoragePathRequest {
   newPath: string;
   deleteOld?: boolean;
 }
 
-interface ChangeStoragePathResponse {
-  success: boolean;
-  storagePath: string;
-  message?: string;
-}
-
 interface ResetDataRequest {
   confirmationText: string;
 }
 
-interface ResetDataResponse {
-  success: boolean;
-  message: string;
-}
-
-export function createSettingsRoutes(storage: StorageService): Router {
+export function createSettingsRoutes(storage: StorageService, backup: BackupService): Router {
   const router = Router();
 
   // Get settings
   router.get('/', (_req: Request, res: Response<SettingsResponseDto>): void => {
     const db = storage.getDatabase();
-    // Merge with defaults to handle missing fields from older database versions
     const settings: SettingsDto = {
       ...DEFAULT_SETTINGS,
       ...db.settings,
-      storagePath: storage.getStoragePath(), // Return actual storage path
+      storagePath: storage.getStoragePath(),
       updatedAt: db.settings.updatedAt,
     };
     res.json({ settings });
@@ -56,12 +54,33 @@ export function createSettingsRoutes(storage: StorageService): Router {
       next: NextFunction
     ): Promise<void> => {
       try {
-        const data = req.body;
-        const db = storage.getDatabase();
+        const data = assertSettingsPayload(req.body);
         const now = new Date().toISOString();
 
+        if (data.useCustomBackupPath && data.customBackupPath) {
+          const check = await BackupService.validateCustomPath(
+            data.customBackupPath,
+            storage.getStoragePath()
+          );
+          if (!check.ok) {
+            next(badRequest(`Invalid customBackupPath: ${check.error ?? 'not-writable'}`));
+            return;
+          }
+        }
+
+        if (data.vaultMirrorEnabled && data.vaultMirrorPath) {
+          const check = await BackupService.validateCustomPath(
+            data.vaultMirrorPath,
+            storage.getStoragePath(),
+            backup.getBackupPath()
+          );
+          if (!check.ok) {
+            next(badRequest(`Invalid vaultMirrorPath: ${check.error ?? 'not-writable'}`));
+            return;
+          }
+        }
+
         await storage.updateDatabase((db) => {
-          // Update individual fields if provided
           if (data.currency !== undefined) db.settings.currency = data.currency;
           if (data.currencySymbol !== undefined) db.settings.currencySymbol = data.currencySymbol;
           if (data.defaultTaxRate !== undefined) db.settings.defaultTaxRate = data.defaultTaxRate;
@@ -70,13 +89,22 @@ export function createSettingsRoutes(storage: StorageService): Router {
           }
           if (data.offerPrefix !== undefined) db.settings.offerPrefix = data.offerPrefix;
           if (data.invoicePrefix !== undefined) db.settings.invoicePrefix = data.invoicePrefix;
-          // Document numbering format and counters
-          if (data.offerNumberFormat !== undefined) db.settings.offerNumberFormat = data.offerNumberFormat;
-          if (data.invoiceNumberFormat !== undefined) db.settings.invoiceNumberFormat = data.invoiceNumberFormat;
+          if (data.offerNumberFormat !== undefined) {
+            db.settings.offerNumberFormat = data.offerNumberFormat;
+          }
+          if (data.invoiceNumberFormat !== undefined) {
+            db.settings.invoiceNumberFormat = data.invoiceNumberFormat;
+          }
           if (data.nextOfferNumber !== undefined) db.settings.nextOfferNumber = data.nextOfferNumber;
-          if (data.nextInvoiceNumber !== undefined) db.settings.nextInvoiceNumber = data.nextInvoiceNumber;
-          if (data.offerCountersByYear !== undefined) db.settings.offerCountersByYear = data.offerCountersByYear;
-          if (data.invoiceCountersByYear !== undefined) db.settings.invoiceCountersByYear = data.invoiceCountersByYear;
+          if (data.nextInvoiceNumber !== undefined) {
+            db.settings.nextInvoiceNumber = data.nextInvoiceNumber;
+          }
+          if (data.offerCountersByYear !== undefined) {
+            db.settings.offerCountersByYear = data.offerCountersByYear;
+          }
+          if (data.invoiceCountersByYear !== undefined) {
+            db.settings.invoiceCountersByYear = data.invoiceCountersByYear;
+          }
           if (data.defaultIntroText !== undefined) {
             db.settings.defaultIntroText = data.defaultIntroText;
           }
@@ -93,10 +121,19 @@ export function createSettingsRoutes(storage: StorageService): Router {
             db.settings.fiscalYearStartMonth = data.fiscalYearStartMonth;
           }
           if (data.backupEnabled !== undefined) db.settings.backupEnabled = data.backupEnabled;
-          if (data.useCustomBackupPath !== undefined) db.settings.useCustomBackupPath = data.useCustomBackupPath;
-          if (data.customBackupPath !== undefined) db.settings.customBackupPath = data.customBackupPath;
+          if (data.useCustomBackupPath !== undefined) {
+            db.settings.useCustomBackupPath = data.useCustomBackupPath;
+          }
+          if (data.customBackupPath !== undefined) {
+            db.settings.customBackupPath = data.customBackupPath;
+          }
+          if (data.vaultMirrorEnabled !== undefined) {
+            db.settings.vaultMirrorEnabled = data.vaultMirrorEnabled;
+          }
+          if (data.vaultMirrorPath !== undefined) {
+            db.settings.vaultMirrorPath = data.vaultMirrorPath;
+          }
 
-          // Merge labels if provided
           if (data.labels) {
             db.settings.labels = {
               ...db.settings.labels,
@@ -107,11 +144,11 @@ export function createSettingsRoutes(storage: StorageService): Router {
           db.settings.updatedAt = now;
         });
 
-        // Merge with defaults to handle missing fields
+        const db = storage.getDatabase();
         const settings: SettingsDto = {
           ...DEFAULT_SETTINGS,
           ...db.settings,
-          storagePath: '',
+          storagePath: storage.getStoragePath(),
           updatedAt: db.settings.updatedAt,
         };
 
@@ -126,14 +163,14 @@ export function createSettingsRoutes(storage: StorageService): Router {
   router.post(
     '/storage-path',
     async (
-      req: Request<object, ChangeStoragePathResponse, ChangeStoragePathRequest>,
-      res: Response<ChangeStoragePathResponse>,
+      req: Request<object, ChangeStoragePathResponseDto, ChangeStoragePathRequest>,
+      res: Response<ChangeStoragePathResponseDto>,
       next: NextFunction
     ): Promise<void> => {
       try {
         const { newPath, deleteOld = false } = req.body;
 
-        if (!newPath || typeof newPath !== 'string') {
+        if (!newPath || typeof newPath !== 'string' || newPath.trim().length === 0) {
           res.status(400).json({
             success: false,
             storagePath: storage.getStoragePath(),
@@ -142,34 +179,42 @@ export function createSettingsRoutes(storage: StorageService): Router {
           return;
         }
 
-        // Migrate to new path
-        const finalPath = await storage.migrateToNewPath(newPath, deleteOld);
+        // Take a safety snapshot before migrating storage path
+        await backup.runBackup(true, 'pre-migration').catch(() => undefined);
 
-        res.json({
-          success: true,
-          storagePath: finalPath,
-          message: deleteOld
-            ? 'Data moved to new location'
-            : 'Data copied to new location (original files kept)',
-        });
+        try {
+          const finalPath = await storage.migrateToNewPath(newPath, deleteOld);
+          res.json({
+            success: true,
+            storagePath: finalPath,
+            message: deleteOld
+              ? 'Data moved to new location'
+              : 'Data copied to new location (original files kept)',
+          });
+        } catch (err) {
+          res.status(400).json({
+            success: false,
+            storagePath: storage.getStoragePath(),
+            message: err instanceof Error ? err.message : 'Failed to migrate storage path',
+          });
+        }
       } catch (error) {
         next(error);
       }
     }
   );
 
-  // Reset all data
+  // Reset all data (takes an automatic pre-reset safety snapshot first)
   router.post(
     '/reset',
     async (
-      req: Request<object, ResetDataResponse, ResetDataRequest>,
-      res: Response<ResetDataResponse>,
+      req: Request<object, ResetDataResponseDto, ResetDataRequest>,
+      res: Response<ResetDataResponseDto>,
       next: NextFunction
     ): Promise<void> => {
       try {
         const { confirmationText } = req.body;
 
-        // Verify confirmation text
         if (confirmationText !== 'I want to reset') {
           res.status(400).json({
             success: false,
@@ -178,7 +223,9 @@ export function createSettingsRoutes(storage: StorageService): Router {
           return;
         }
 
-        // Perform reset
+        // Create safety snapshot in Vault before wiping live data
+        await backup.runBackup(true, 'pre-reset').catch(() => undefined);
+
         await storage.resetAllData();
 
         res.json({

@@ -14,8 +14,10 @@
  * roundCurrency(1.005)    // => 1.01  (naive Math.round(x*100)/100 gives 1.00)
  */
 export function roundCurrency(amount: number): number {
-  // Number.EPSILON nudge fixes cases like 1.005 * 100 = 100.49999999999999
-  return Math.round((amount + Number.EPSILON) * 100) / 100;
+  if (!Number.isFinite(amount)) return 0;
+  const sign = amount < 0 ? -1 : 1;
+  const rounded = Number(`${Math.round(Number(`${Math.abs(amount)}e2`))}e-2`);
+  return Object.is(sign * rounded, -0) ? 0 : sign * rounded;
 }
 
 /**

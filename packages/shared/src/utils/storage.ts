@@ -43,16 +43,15 @@ export type StorageResult<T> = { success: true; data: T } | { success: false; er
  * @throws StorageError on failure
  */
 export async function readJsonFile<T>(filePath: string): Promise<T> {
-  // Check if file exists
-  if (!existsSync(filePath)) {
-    throw new StorageError(`File not found: ${filePath}`, 'FILE_NOT_FOUND');
-  }
-
-  // Read file
+  // Read file directly to avoid TOCTOU race between existsSync and readFile
   let content: string;
   try {
     content = await readFile(filePath, 'utf-8');
   } catch (err) {
+    const code = (err as NodeJS.ErrnoException | undefined)?.code;
+    if (code === 'ENOENT') {
+      throw new StorageError(`File not found: ${filePath}`, 'FILE_NOT_FOUND', err);
+    }
     throw new StorageError(`Failed to read file: ${filePath}`, 'PERMISSION_ERROR', err);
   }
 

@@ -189,13 +189,18 @@ async function handleConvert(): Promise<void> {
   });
 }
 
+const exportingPdf = ref(false);
+const exportingUbl = ref(false);
+
 async function handleDownloadPDF(): Promise<void> {
+  if (exportingPdf.value) return;
   const doc = store.currentDocument;
   if (!doc || !settingsStore.business || !settingsStore.settings) {
     message.error(t('missingInfo'));
     return;
   }
 
+  exportingPdf.value = true;
   try {
     const result = await generatePDF(doc, settingsStore.business, settingsStore.settings);
     if (result.success) {
@@ -204,11 +209,13 @@ async function handleDownloadPDF(): Promise<void> {
       } else {
         message.info(t('pdfOpened'));
       }
-    } else {
+    } else if (!result.canceled) {
       message.error(result.error ?? t('pdfFailed'));
     }
   } catch {
     message.error(t('pdfFailed'));
+  } finally {
+    exportingPdf.value = false;
   }
 }
 
@@ -218,17 +225,23 @@ const showUblWarnings = ref(false);
 const ublWarnings = ref<UblValidationWarning[]>([]);
 
 async function doExportUbl(): Promise<void> {
+  if (exportingUbl.value) return;
   const doc = store.currentDocument;
   if (!doc || !settingsStore.business || !settingsStore.settings) return;
+  exportingUbl.value = true;
   try {
     const xml = generateUblXml(doc, settingsStore.business, settingsStore.settings);
     const biz = settingsStore.business;
     const fileName = `${biz.name}_Invoice_${doc.customer.name}_${doc.documentNumber}_${doc.createdAt.slice(0, 10)}.xml`
       .replace(/[/\\?%*:|"<>]/g, '-');
-    await saveXmlFile(xml, fileName);
-    message.success(t('ubl.success'));
+    const saved = await saveXmlFile(xml, fileName);
+    if (saved) {
+      message.success(t('ubl.success'));
+    }
   } catch {
     message.error(t('ubl.error'));
+  } finally {
+    exportingUbl.value = false;
   }
 }
 
@@ -336,7 +349,7 @@ watch(documentId, () => {
                 </template>
                 {{ t('edit') }}
               </NButton>
-              <NButton type="primary" @click="handleDownloadPDF">
+              <NButton type="primary" :loading="exportingPdf" :disabled="exportingPdf" @click="handleDownloadPDF">
                 <template #icon>
                   <DownloadOutline />
                 </template>
@@ -344,6 +357,8 @@ watch(documentId, () => {
               </NButton>
               <NButton
                 v-if="store.currentDocument.documentType === 'invoice'"
+                :loading="exportingUbl"
+                :disabled="exportingUbl"
                 @click="handleExportUbl"
               >
                 <template #icon>

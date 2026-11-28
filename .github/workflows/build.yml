@@ -27,6 +27,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Typecheck and lint
+        run: npm run typecheck && npm run lint
+
       - name: Type check shared
         run: npm run build -w @crm-local/shared
 
@@ -72,6 +75,7 @@ jobs:
           path: |
             packages/frontend/release/*.dmg
             packages/frontend/release/*.zip
+            packages/frontend/release/*.blockmap
             packages/frontend/release/latest-mac.yml
 
   # Build for Windows
@@ -104,6 +108,7 @@ jobs:
           name: windows-build
           path: |
             packages/frontend/release/*.exe
+            packages/frontend/release/*.blockmap
             packages/frontend/release/latest.yml
 
   # Build for Linux
@@ -175,6 +180,7 @@ jobs:
             artifacts/**/*.exe
             artifacts/**/*.AppImage
             artifacts/**/*.deb
+            artifacts/**/*.blockmap
             artifacts/**/latest*.yml
           body: |
             ## Simpel CRM v${{ steps.get_version.outputs.version }}

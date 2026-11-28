@@ -96,7 +96,7 @@
           ]
         }
       ],
-      "hardenedRuntime": true,
+      "hardenedRuntime": false,
       "gatekeeperAssess": false
     },
     "win": {
@@ -114,6 +114,9 @@
           ]
         }
       ]
+    },
+    "portable": {
+      "artifactName": "Simpel-CRM-${version}-${os}-${arch}-portable.${ext}"
     },
     "linux": {
       "target": [

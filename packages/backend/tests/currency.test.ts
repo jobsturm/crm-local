@@ -25,6 +25,17 @@ describe('roundCurrency', () => {
   it('IEEE-754 stress test: 1.005 rounds to 1.01 (not 1.00)', () => {
     expect(roundCurrency(1.005)).toBe(1.01);
   });
+
+  it('rounds midpoints >= 2 accurately: 35.855 -> 35.86 and 1000.005 -> 1000.01', () => {
+    expect(roundCurrency(35.855)).toBe(35.86);
+    expect(roundCurrency(1000.005)).toBe(1000.01);
+  });
+
+  it('rounds negative midpoints symmetrically and avoids -0', () => {
+    expect(roundCurrency(-1.005)).toBe(-1.01);
+    expect(roundCurrency(-283.765)).toBe(-283.77);
+    expect(Object.is(roundCurrency(-0.001), 0)).toBe(true);
+  });
 });
 
 describe('calculateTax', () => {

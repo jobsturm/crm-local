@@ -11,7 +11,8 @@ import type { DatabaseDto } from '@crm-local/shared';
 interface DatabaseV1_1_0 {
   version: string;
   customers: unknown[];
-  business: unknown | null;
+  products?: unknown[];
+  business: unknown;
   settings: unknown;
 }
 
@@ -22,8 +23,8 @@ export function migrate(data: DatabaseV1_1_0): DatabaseDto {
   return {
     ...data,
     version: '1.2.0',
-    // Add empty products array
-    products: [],
+    // Add empty products array if absent
+    products: Array.isArray(data.products) ? data.products : [],
   } as unknown as DatabaseDto;
 }
 

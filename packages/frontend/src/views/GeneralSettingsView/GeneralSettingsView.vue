@@ -2,11 +2,13 @@
 import { ref, computed, onMounted, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
+  NH1,
   NCard,
   NFormItem,
   NInput,
   NButton,
   NSpace,
+  NFlex,
   NSpin,
   NText,
   NAlert,
@@ -19,13 +21,35 @@ import {
   NProgress,
   NModal,
   NCheckbox,
+  NList,
+  NListItem,
+  NThing,
+  NEmpty,
   useMessage,
   useDialog,
 } from 'naive-ui';
-import { SunnyOutline, MoonOutline, DesktopOutline, RefreshOutline, DownloadOutline, TrashOutline, FolderOpenOutline } from '@vicons/ionicons5';
+import {
+  SunnyOutline,
+  MoonOutline,
+  DesktopOutline,
+  RefreshOutline,
+  DownloadOutline,
+  TrashOutline,
+  FolderOpenOutline,
+  OpenOutline,
+  ShieldCheckmarkOutline,
+  LockClosedOutline,
+  LockOpenOutline,
+} from '@vicons/ionicons5';
 import FlagIcon from '@/components/icons/FlagIcon.vue';
-import type { ThemePreference, LanguagePreference } from '@crm-local/shared';
+import type {
+  ThemePreference,
+  LanguagePreference,
+  VaultStatusDto,
+  VaultSnapshotSummaryDto,
+} from '@crm-local/shared';
 import { useSettingsStore } from '@/stores/settings';
+import { resetAllStores } from '@/stores/reset';
 import { useTheme } from '@/composables/useTheme';
 import { useAutoUpdate } from '@/composables/useAutoUpdate';
 import * as api from '@/api/client';
@@ -47,8 +71,10 @@ const {
   isMac,
   checkForUpdates,
   downloadUpdate,
+  cancelDownload,
   installUpdate,
   revealUpdate,
+  openUpdate,
 } = useAutoUpdate();
 
 const loading = ref(false);
@@ -64,28 +90,44 @@ const resetConfirmationText = ref('');
 const isResetting = ref(false);
 const REQUIRED_CONFIRMATION = 'I want to reset';
 
-// Backup state
+// Data Vault state
 const backupEnabled = ref(true);
 const useCustomBackupPath = ref(false);
 const customBackupPath = ref('');
-const backupCount = ref(0);
-const lastBackupTimestamp = ref<number | null>(null);
-const backupPath = ref('');
+const vaultMirrorEnabled = ref(false);
+const vaultMirrorPath = ref('');
+const vaultStatus = ref<VaultStatusDto | null>(null);
 const isBackingUp = ref(false);
+const isVerifyingVault = ref(false);
 const backupValidationError = ref('');
+const mirrorValidationError = ref('');
+const verifyAlert = ref<{ type: 'success' | 'error'; text: string } | null>(null);
 
-// Theme options with icons
+// Encryption modal state
+const showEncryptionModal = ref(false);
+const encryptionModalMode = ref<'enable' | 'disable' | 'unlock'>('enable');
+const encryptionPassphrase = ref('');
+const encryptionPassphraseConfirm = ref('');
+const encryptionError = ref('');
+const encryptionBusy = ref(false);
+
+// Restore modal state
+const showRestoreModal = ref(false);
+const restoringSnapshot = ref<VaultSnapshotSummaryDto | null>(null);
+const restorePassphrase = ref('');
+const restoreError = ref('');
+const isRestoring = ref(false);
+
 const themeOptions = computed(() => [
   { value: 'light' as ThemePreference, label: t('generalSettings.theme.light'), icon: SunnyOutline },
   { value: 'dark' as ThemePreference, label: t('generalSettings.theme.dark'), icon: MoonOutline },
   { value: 'system' as ThemePreference, label: t('generalSettings.theme.system'), icon: DesktopOutline },
 ]);
 
-function handleThemeChange(value: ThemePreference) {
+function handleThemeChange(value: ThemePreference): void {
   void setThemePreference(value);
 }
 
-// Language options with flag codes
 const languageOptions: Array<{ value: LanguagePreference; nativeLabel: string; flagCode: 'gb' | 'nl' }> = [
   { value: 'en-US', nativeLabel: 'English', flagCode: 'gb' as const },
   { value: 'nl-NL', nativeLabel: 'Nederlands', flagCode: 'nl' as const },
@@ -93,16 +135,17 @@ const languageOptions: Array<{ value: LanguagePreference; nativeLabel: string; f
 
 const currentLanguage = computed(() => (locale.value as LanguagePreference) || 'en-US');
 
-async function handleLanguageChange(value: LanguagePreference) {
+async function handleLanguageChange(value: LanguagePreference): Promise<void> {
+  const prev = locale.value;
   locale.value = value;
   try {
     await store.updateSettings({ language: value });
-  } catch {
-    // Silently fail - language change still works locally
+  } catch (e) {
+    locale.value = prev;
+    message.error(e instanceof Error ? e.message : t('generalSettings.reset.failed'));
   }
 }
 
-// Sync language from settings on load
 watch(
   () => store.settings?.language,
   (newLanguage) => {
@@ -113,7 +156,6 @@ watch(
   { immediate: true }
 );
 
-// Sync backup settings from store
 watch(
   () => store.settings,
   (s) => {
@@ -121,12 +163,14 @@ watch(
       backupEnabled.value = s.backupEnabled !== false;
       useCustomBackupPath.value = s.useCustomBackupPath ?? false;
       customBackupPath.value = s.customBackupPath ?? '';
+      vaultMirrorEnabled.value = s.vaultMirrorEnabled ?? false;
+      vaultMirrorPath.value = s.vaultMirrorPath ?? '';
     }
   },
   { immediate: true }
 );
 
-async function browseForDirectory() {
+async function browseForDirectory(): Promise<void> {
   if (!window.electronAPI?.selectDirectory) {
     message.warning(t('settings.storage.noBrowseSupport'));
     return;
@@ -146,7 +190,7 @@ async function browseForDirectory() {
   }
 }
 
-async function handleChangeStoragePath() {
+function handleChangeStoragePath(): void {
   if (!newStoragePath.value || newStoragePath.value === currentStoragePath.value) {
     message.warning(t('settings.storage.samePathWarning'));
     return;
@@ -165,6 +209,9 @@ async function handleChangeStoragePath() {
         const result = await api.changeStoragePath(newStoragePath.value, deleteOldData.value);
         if (result.success) {
           currentStoragePath.value = result.storagePath;
+          resetAllStores();
+          await loadData();
+          await loadVaultStatus();
           message.success(result.message ?? t('settings.storage.changed'));
         } else {
           message.error(result.message ?? t('settings.storage.changeFailed'));
@@ -178,7 +225,7 @@ async function handleChangeStoragePath() {
   });
 }
 
-async function loadData() {
+async function loadData(): Promise<void> {
   loading.value = true;
   try {
     await store.fetchSettings();
@@ -186,20 +233,22 @@ async function loadData() {
       currentStoragePath.value = store.settings.storagePath;
       newStoragePath.value = store.settings.storagePath;
     }
+  } catch (e) {
+    message.error(e instanceof Error ? e.message : t('generalSettings.reset.failed'));
   } finally {
     loading.value = false;
   }
 }
 
-function openResetModal() {
+function openResetModal(): void {
   resetConfirmationText.value = '';
   showResetModal.value = true;
 }
 
-async function handleResetData() {
+async function handleResetData(): Promise<boolean> {
   if (resetConfirmationText.value !== REQUIRED_CONFIRMATION) {
     message.error(t('generalSettings.reset.invalidConfirmation'));
-    return;
+    return false;
   }
 
   isResetting.value = true;
@@ -208,142 +257,372 @@ async function handleResetData() {
     if (result.success) {
       message.success(t('generalSettings.reset.success'));
       showResetModal.value = false;
-      // Reload the page to reflect the reset
       window.location.reload();
-    } else {
-      message.error(result.message);
+      return true;
     }
+    message.error(result.message);
+    return false;
   } catch (e) {
     message.error(e instanceof Error ? e.message : t('generalSettings.reset.failed'));
+    return false;
   } finally {
     isResetting.value = false;
   }
 }
 
-async function loadBackupInfo() {
+async function loadVaultStatus(): Promise<void> {
   try {
-    const info = await api.getBackupInfo();
-    backupCount.value = info.backups.length;
-    lastBackupTimestamp.value = info.lastBackupTimestamp;
-    backupPath.value = info.backupPath;
-  } catch {
-    // Silently fail
+    vaultStatus.value = await api.getVaultStatus();
+  } catch (e) {
+    console.error('Failed to load Vault status:', e);
   }
 }
 
-async function handleBackupNow() {
+async function handleBackupNow(): Promise<void> {
   isBackingUp.value = true;
+  verifyAlert.value = null;
   try {
-    const result = await api.triggerBackup();
+    const result = await api.createVaultSnapshot('manual');
     if (result.success) {
       message.success(t('backup.nowSuccess'));
-      await loadBackupInfo();
+      if (result.mirrorWarning) {
+        message.warning(result.mirrorWarning);
+      }
+      await loadVaultStatus();
     } else {
-      message.error(t('backup.nowError'));
+      message.error(result.error ?? t('backup.nowError'));
     }
-  } catch {
-    message.error(t('backup.nowError'));
+  } catch (e) {
+    message.error(e instanceof Error ? e.message : t('backup.nowError'));
   } finally {
     isBackingUp.value = false;
   }
 }
 
-async function handleBackupEnabledChange(value: boolean) {
-  backupEnabled.value = value;
+async function handleVerifyVault(snapshotId?: string): Promise<void> {
+  isVerifyingVault.value = true;
+  verifyAlert.value = null;
   try {
-    await store.updateSettings({ backupEnabled: value });
-  } catch {
-    // Revert on failure
-    backupEnabled.value = !value;
+    const res = await api.verifyVault(snapshotId);
+    if (res.results.length === 0) {
+      verifyAlert.value = { type: 'success', text: t('vault.verifyEmpty') };
+      return;
+    }
+    const failed = res.results.filter((r) => !r.valid);
+    if (failed.length === 0) {
+      verifyAlert.value = {
+        type: 'success',
+        text: t('vault.verifySuccess', { count: res.results.length }),
+      };
+    } else {
+      verifyAlert.value = {
+        type: 'error',
+        text: `${t('vault.verifyFailed', { failed: failed.length })} (${failed[0]?.errors.join(', ') ?? ''})`,
+      };
+    }
+  } catch (e) {
+    message.error(e instanceof Error ? e.message : t('backup.nowError'));
+  } finally {
+    isVerifyingVault.value = false;
   }
 }
 
-async function handleUseCustomPathChange(value: boolean) {
+async function handleBackupEnabledChange(value: boolean): Promise<void> {
+  backupEnabled.value = value;
+  try {
+    await store.updateSettings({ backupEnabled: value });
+  } catch (e) {
+    backupEnabled.value = !value;
+    message.error(e instanceof Error ? e.message : t('backup.nowError'));
+  }
+}
+
+async function handleUseCustomPathChange(value: boolean): Promise<void> {
   if (!value) {
+    const prevPath = customBackupPath.value;
     useCustomBackupPath.value = false;
     customBackupPath.value = '';
     backupValidationError.value = '';
     try {
       await store.updateSettings({ useCustomBackupPath: false, customBackupPath: undefined });
-      await loadBackupInfo();
-    } catch {
-      // Silently fail
+      await loadVaultStatus();
+    } catch (e) {
+      useCustomBackupPath.value = true;
+      customBackupPath.value = prevPath;
+      message.error(e instanceof Error ? e.message : t('backup.errorNotWritable'));
     }
     return;
   }
   useCustomBackupPath.value = true;
 }
 
-async function handleCustomPathSave() {
-  if (!customBackupPath.value) return;
-
-  backupValidationError.value = '';
-  const result = await api.validateBackupPath(customBackupPath.value);
-  if (!result.ok) {
-    backupValidationError.value = result.error === 'inside-storage'
-      ? t('backup.errorInsideStorage')
-      : t('backup.errorNotWritable');
+async function handleCustomPathSave(): Promise<void> {
+  if (!customBackupPath.value.trim()) {
+    backupValidationError.value = t('backup.errorNotWritable');
     return;
   }
 
+  backupValidationError.value = '';
   try {
+    const result = await api.validateBackupPath(customBackupPath.value);
+    if (!result.ok) {
+      backupValidationError.value =
+        result.error === 'inside-storage'
+          ? t('backup.errorInsideStorage')
+          : t('backup.errorNotWritable');
+      return;
+    }
+
     await store.updateSettings({
       useCustomBackupPath: true,
       customBackupPath: customBackupPath.value,
     });
-    await loadBackupInfo();
-  } catch {
-    // Silently fail
+    await loadVaultStatus();
+    message.success(t('backup.pathSaved'));
+  } catch (e) {
+    message.error(e instanceof Error ? e.message : t('backup.errorNotWritable'));
   }
 }
 
-async function browseForBackupDirectory() {
+async function browseForBackupDirectory(): Promise<void> {
   if (!window.electronAPI?.selectDirectory) return;
 
   try {
     const result = await window.electronAPI.selectDirectory({
       title: t('backup.choosePath'),
-      defaultPath: customBackupPath.value || undefined,
+      defaultPath: customBackupPath.value || vaultStatus.value?.vaultPath || undefined,
     });
 
     if (!result.canceled && result.filePath) {
       customBackupPath.value = result.filePath;
       await handleCustomPathSave();
     }
-  } catch {
-    // Silently fail
+  } catch (e) {
+    message.error(e instanceof Error ? e.message : t('backup.errorNotWritable'));
   }
 }
 
-function formatLastBackup(timestamp: number | null): string {
+async function handleMirrorEnabledChange(value: boolean): Promise<void> {
+  if (!value) {
+    const prevPath = vaultMirrorPath.value;
+    vaultMirrorEnabled.value = false;
+    mirrorValidationError.value = '';
+    try {
+      await store.updateSettings({ vaultMirrorEnabled: false });
+      await loadVaultStatus();
+    } catch (e) {
+      vaultMirrorEnabled.value = true;
+      vaultMirrorPath.value = prevPath;
+      message.error(e instanceof Error ? e.message : t('backup.errorNotWritable'));
+    }
+    return;
+  }
+  vaultMirrorEnabled.value = true;
+}
+
+async function handleMirrorPathSave(): Promise<void> {
+  if (!vaultMirrorPath.value.trim()) {
+    mirrorValidationError.value = t('backup.errorNotWritable');
+    return;
+  }
+
+  mirrorValidationError.value = '';
+  try {
+    const result = await api.validateVaultMirrorPath(vaultMirrorPath.value);
+    if (!result.ok) {
+      if (result.error === 'inside-storage') {
+        mirrorValidationError.value = t('backup.errorInsideStorage');
+      } else if (result.error === 'same-as-vault') {
+        mirrorValidationError.value = t('backup.errorSameAsVault');
+      } else {
+        mirrorValidationError.value = t('backup.errorNotWritable');
+      }
+      return;
+    }
+
+    await store.updateSettings({
+      vaultMirrorEnabled: true,
+      vaultMirrorPath: vaultMirrorPath.value,
+    });
+    await loadVaultStatus();
+    message.success(t('vault.mirrorSaved'));
+  } catch (e) {
+    message.error(e instanceof Error ? e.message : t('backup.errorNotWritable'));
+  }
+}
+
+async function browseForMirrorDirectory(): Promise<void> {
+  if (!window.electronAPI?.selectDirectory) return;
+
+  try {
+    const result = await window.electronAPI.selectDirectory({
+      title: t('backup.choosePath'),
+      defaultPath: vaultMirrorPath.value || undefined,
+    });
+
+    if (!result.canceled && result.filePath) {
+      vaultMirrorPath.value = result.filePath;
+      await handleMirrorPathSave();
+    }
+  } catch (e) {
+    message.error(e instanceof Error ? e.message : t('backup.errorNotWritable'));
+  }
+}
+
+async function openVaultFolder(): Promise<void> {
+  if (!window.electronAPI?.openFolder || !vaultStatus.value?.vaultPath) return;
+  const res = await window.electronAPI.openFolder(vaultStatus.value.vaultPath);
+  if (!res.success && res.error) {
+    message.error(res.error);
+  }
+}
+
+function openEncryptionDialog(mode: 'enable' | 'disable' | 'unlock'): void {
+  encryptionModalMode.value = mode;
+  encryptionPassphrase.value = '';
+  encryptionPassphraseConfirm.value = '';
+  encryptionError.value = '';
+  showEncryptionModal.value = true;
+}
+
+async function submitEncryptionModal(): Promise<boolean> {
+  encryptionError.value = '';
+  if (encryptionPassphrase.value.length < 8 && encryptionModalMode.value === 'enable') {
+    encryptionError.value = t('vault.passphraseTooShort');
+    return false;
+  }
+  if (
+    encryptionModalMode.value === 'enable' &&
+    encryptionPassphrase.value !== encryptionPassphraseConfirm.value
+  ) {
+    encryptionError.value = t('vault.passphraseMismatch');
+    return false;
+  }
+
+  encryptionBusy.value = true;
+  try {
+    if (encryptionModalMode.value === 'enable') {
+      const res = await api.enableVaultEncryption(encryptionPassphrase.value);
+      if (!res.ok) {
+        encryptionError.value = res.error ?? t('vault.invalidPassphrase');
+        return false;
+      }
+      await window.electronAPI?.saveVaultPassphrase(encryptionPassphrase.value);
+      message.success(t('vault.encryptionEnabledSuccess'));
+    } else if (encryptionModalMode.value === 'disable') {
+      const res = await api.disableVaultEncryption(encryptionPassphrase.value);
+      if (!res.ok) {
+        encryptionError.value = t('vault.invalidPassphrase');
+        return false;
+      }
+      await window.electronAPI?.clearVaultPassphrase();
+      message.success(t('vault.encryptionDisabledSuccess'));
+    } else {
+      const res = await api.unlockVault(encryptionPassphrase.value);
+      if (!res.ok) {
+        encryptionError.value = t('vault.invalidPassphrase');
+        return false;
+      }
+      await window.electronAPI?.saveVaultPassphrase(encryptionPassphrase.value);
+      message.success(t('vault.unlockedSuccess'));
+    }
+
+    await store.fetchSettings();
+    await loadVaultStatus();
+    showEncryptionModal.value = false;
+    return true;
+  } catch (e) {
+    encryptionError.value = e instanceof Error ? e.message : t('vault.invalidPassphrase');
+    return false;
+  } finally {
+    encryptionBusy.value = false;
+  }
+}
+
+function openRestoreDialog(snapshot: VaultSnapshotSummaryDto): void {
+  restoringSnapshot.value = snapshot;
+  restorePassphrase.value = '';
+  restoreError.value = '';
+  showRestoreModal.value = true;
+}
+
+async function confirmRestoreSnapshot(): Promise<boolean> {
+  if (!restoringSnapshot.value) return false;
+  restoreError.value = '';
+  isRestoring.value = true;
+  try {
+    const res = await api.restoreVaultSnapshot(
+      restoringSnapshot.value.id,
+      restorePassphrase.value || undefined
+    );
+    if (!res.success) {
+      restoreError.value =
+        res.errorCode === 'INVALID_PASSPHRASE'
+          ? t('vault.invalidPassphrase')
+          : res.error ?? t('vault.restoreFailed');
+      return false;
+    }
+
+    resetAllStores();
+    await loadData();
+    await loadVaultStatus();
+    showRestoreModal.value = false;
+    message.success(t('vault.restoreSuccess'));
+    return true;
+  } catch (e) {
+    restoreError.value = e instanceof Error ? e.message : t('vault.restoreFailed');
+    return false;
+  } finally {
+    isRestoring.value = false;
+  }
+}
+
+function formatLastBackup(timestamp: number | null | undefined): string {
   if (!timestamp) return t('backup.never');
   return new Date(timestamp).toLocaleString();
 }
 
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${String(bytes)} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function confirmAndInstallUpdate(): void {
+  dialog.info({
+    title: t('update.installConfirmTitle'),
+    content: t('update.installConfirmContent', { version: updateInfo.value?.version ?? '' }),
+    positiveText: t('update.installNow'),
+    negativeText: t('cancel'),
+    onPositiveClick: () => {
+      void installUpdate();
+    },
+  });
+}
+
 onMounted(() => {
   void loadData();
-  void loadBackupInfo();
+  void loadVaultStatus();
   hasElectron.value = !!window.electronAPI;
 });
 </script>
 
 <template>
   <NSpace vertical :size="16">
-    <NText tag="h1" style="margin: 0;">{{ t('generalSettings.title') }}</NText>
+    <NH1>{{ t('generalSettings.title') }}</NH1>
 
     <NSpin :show="loading">
-      <!-- Theme Card -->
+      <!-- Theme & Language Card -->
       <NCard :title="t('generalSettings.theme.title')">
         <NSpace vertical :size="16">
           <NText depth="3">{{ t('generalSettings.theme.description') }}</NText>
-          
+
           <NRadioGroup :value="themePreference" @update:value="handleThemeChange">
             <NSpace :size="12">
               <NRadioButton
                 v-for="option in themeOptions"
                 :key="option.value"
                 :value="option.value"
-                style="padding: 12px 20px;"
               >
                 <NSpace align="center" :size="8">
                   <NIcon :component="option.icon" :size="18" />
@@ -353,23 +632,21 @@ onMounted(() => {
             </NSpace>
           </NRadioGroup>
 
-          <NText v-if="themePreference === 'system'" depth="3" style="font-size: 13px;">
+          <NText v-if="themePreference === 'system'" depth="3">
             {{ t('generalSettings.theme.currentlyUsing', { theme: resolvedTheme === 'dark' ? t('generalSettings.theme.dark') : t('generalSettings.theme.light') }) }}
           </NText>
 
           <NDivider />
 
-          <!-- Language Section -->
           <NText strong>{{ t('generalSettings.language.title') }}</NText>
           <NText depth="3">{{ t('generalSettings.language.description') }}</NText>
-          
+
           <NRadioGroup :value="currentLanguage" @update:value="handleLanguageChange">
             <NSpace :size="12">
               <NRadioButton
                 v-for="option in languageOptions"
                 :key="option.value"
                 :value="option.value"
-                style="padding: 12px 20px;"
               >
                 <NSpace align="center" :size="8">
                   <FlagIcon :code="option.flagCode" :size="20" />
@@ -395,16 +672,15 @@ onMounted(() => {
           </NFormItem>
 
           <NFormItem :label="t('settings.storage.newPath')">
-            <NSpace :size="8" :wrap="false">
+            <NFlex :size="8">
               <NInput
                 v-model:value="newStoragePath"
                 :placeholder="t('settings.storage.newPathPlaceholder')"
-                style="flex: 1"
               />
               <NButton v-if="hasElectron" @click="browseForDirectory">
                 {{ t('settings.storage.browse') }}
               </NButton>
-            </NSpace>
+            </NFlex>
           </NFormItem>
 
           <NSpace align="center">
@@ -431,33 +707,84 @@ onMounted(() => {
 
       <NDivider />
 
-      <!-- Backups Card -->
+      <!-- Data Vault Card -->
       <NCard :title="t('backup.title')">
         <NSpace vertical :size="16">
-          <NSpace align="center" justify="space-between">
-            <NText>{{ t('backup.enable') }}</NText>
-            <NSwitch :value="backupEnabled" @update:value="handleBackupEnabledChange" />
-          </NSpace>
-
-          <NDivider />
-
-          <NSpace align="center" justify="space-between">
-            <NSpace vertical :size="4">
-              <NText>{{ t('backup.lastBackup') }}: {{ formatLastBackup(lastBackupTimestamp) }}</NText>
-              <NText depth="3">{{ t('backup.count', { n: backupCount }) }}</NText>
+          <NFlex justify="space-between" align="center">
+            <NSpace align="center" :size="8">
+              <NText>{{ t('backup.enable') }}</NText>
+              <NTag
+                v-if="vaultStatus?.encryptionEnabled"
+                size="small"
+                :type="vaultStatus.encryptionUnlocked ? 'success' : 'warning'"
+              >
+                <template #icon>
+                  <NIcon :component="vaultStatus.encryptionUnlocked ? LockOpenOutline : LockClosedOutline" />
+                </template>
+                {{ vaultStatus.encryptionUnlocked ? t('vault.unlockedBadge') : t('vault.lockedBadge') }}
+              </NTag>
+              <NTag v-else size="small" type="info">
+                {{ t('vault.encryptionDisabled') }}
+              </NTag>
             </NSpace>
-            <NButton
-              type="primary"
-              :loading="isBackingUp"
-              :disabled="isBackingUp"
-              @click="handleBackupNow"
-            >
-              {{ t('backup.now') }}
-            </NButton>
-          </NSpace>
+            <NSwitch :value="backupEnabled" @update:value="handleBackupEnabledChange" />
+          </NFlex>
+
+          <NFlex justify="space-between" align="center" wrap>
+            <NSpace vertical :size="4">
+              <NText>
+                {{ t('backup.lastBackup') }}: {{ formatLastBackup(vaultStatus?.lastBackupTimestamp) }}
+              </NText>
+              <NText depth="3">
+                {{ t('backup.count', { n: vaultStatus?.snapshotCount ?? 0, size: formatBytes(vaultStatus?.totalBytes ?? 0) }) }}
+              </NText>
+              <NText v-if="vaultStatus?.vaultPath" depth="3">
+                {{ t('vault.location') }}: {{ vaultStatus.vaultPath }}
+              </NText>
+            </NSpace>
+
+            <NSpace :size="8" wrap>
+              <NButton
+                v-if="hasElectron && vaultStatus?.vaultPath"
+                @click="openVaultFolder"
+              >
+                <template #icon>
+                  <NIcon :component="FolderOpenOutline" />
+                </template>
+                {{ t('vault.openFolder') }}
+              </NButton>
+              <NButton
+                :loading="isVerifyingVault"
+                :disabled="isVerifyingVault"
+                @click="() => handleVerifyVault()"
+              >
+                <template #icon>
+                  <NIcon :component="ShieldCheckmarkOutline" />
+                </template>
+                {{ t('vault.verifyAll') }}
+              </NButton>
+              <NButton
+                type="primary"
+                :loading="isBackingUp"
+                :disabled="isBackingUp"
+                @click="handleBackupNow"
+              >
+                {{ t('backup.now') }}
+              </NButton>
+            </NSpace>
+          </NFlex>
+
+          <NAlert v-if="verifyAlert" :type="verifyAlert.type" closable @close="verifyAlert = null">
+            {{ verifyAlert.text }}
+          </NAlert>
+
+          <NAlert v-if="vaultStatus?.mirrorWarning" type="warning">
+            {{ vaultStatus.mirrorWarning }}
+          </NAlert>
 
           <NDivider />
 
+          <!-- Custom Vault Folder -->
           <NCheckbox
             :checked="useCustomBackupPath"
             @update:checked="handleUseCustomPathChange"
@@ -466,20 +793,123 @@ onMounted(() => {
           </NCheckbox>
 
           <NSpace v-if="useCustomBackupPath" vertical :size="8">
-            <NSpace :size="8" :wrap="false">
+            <NFlex :size="8">
               <NInput
                 v-model:value="customBackupPath"
-                :placeholder="backupPath"
-                @blur="handleCustomPathSave"
+                :placeholder="vaultStatus?.vaultPath ?? ''"
               />
               <NButton v-if="hasElectron" @click="browseForBackupDirectory">
                 {{ t('backup.choosePath') }}
               </NButton>
-            </NSpace>
+              <NButton type="primary" @click="handleCustomPathSave">
+                {{ t('backup.savePath') }}
+              </NButton>
+            </NFlex>
             <NAlert v-if="backupValidationError" type="error" :bordered="false">
               {{ backupValidationError }}
             </NAlert>
           </NSpace>
+
+          <!-- Secondary Mirror Folder -->
+          <NCheckbox
+            :checked="vaultMirrorEnabled"
+            @update:checked="handleMirrorEnabledChange"
+          >
+            {{ t('vault.mirrorEnable') }}
+          </NCheckbox>
+
+          <NSpace v-if="vaultMirrorEnabled" vertical :size="8">
+            <NFlex :size="8">
+              <NInput
+                v-model:value="vaultMirrorPath"
+                :placeholder="t('backup.choosePath')"
+              />
+              <NButton v-if="hasElectron" @click="browseForMirrorDirectory">
+                {{ t('backup.choosePath') }}
+              </NButton>
+              <NButton type="primary" @click="handleMirrorPathSave">
+                {{ t('vault.mirrorSave') }}
+              </NButton>
+            </NFlex>
+            <NAlert v-if="mirrorValidationError" type="error" :bordered="false">
+              {{ mirrorValidationError }}
+            </NAlert>
+          </NSpace>
+
+          <NDivider />
+
+          <!-- Encryption Controls -->
+          <NFlex justify="space-between" align="center">
+            <NText strong>{{ t('vault.encryptionTitle') }}</NText>
+            <NSpace :size="8">
+              <NButton
+                v-if="vaultStatus?.encryptionEnabled && !vaultStatus.encryptionUnlocked"
+                type="warning"
+                @click="openEncryptionDialog('unlock')"
+              >
+                {{ t('vault.unlockVault') }}
+              </NButton>
+              <NButton
+                v-if="!vaultStatus?.encryptionEnabled"
+                @click="openEncryptionDialog('enable')"
+              >
+                {{ t('vault.enableEncryption') }}
+              </NButton>
+              <NButton
+                v-else
+                @click="openEncryptionDialog('disable')"
+              >
+                {{ t('vault.disableEncryption') }}
+              </NButton>
+            </NSpace>
+          </NFlex>
+
+          <NDivider />
+
+          <!-- Snapshot History -->
+          <NText strong>{{ t('vault.snapshotsTitle') }}</NText>
+          <NList v-if="vaultStatus && vaultStatus.snapshots.length > 0" bordered>
+            <NListItem v-for="snap in vaultStatus.snapshots.slice(0, 10)" :key="snap.id">
+              <NThing :title="new Date(snap.createdAt).toLocaleString()">
+                <template #header-extra>
+                  <NSpace :size="6">
+                    <NTag size="small" type="info">
+                      {{ t(`vault.reason.${snap.reason}`) }}
+                    </NTag>
+                    <NTag v-if="snap.encrypted" size="small" type="warning">
+                      {{ t('vault.encryptionEnabled') }}
+                    </NTag>
+                    <NTag size="small">
+                      {{ formatBytes(snap.stats.totalBytes) }}
+                    </NTag>
+                  </NSpace>
+                </template>
+                <template #description>
+                  <NText depth="3">
+                    {{
+                      t('vault.statsLine', {
+                        customers: snap.stats.customers,
+                        products: snap.stats.products,
+                        invoices: snap.stats.invoices,
+                        offers: snap.stats.offers,
+                      })
+                    }}
+                  </NText>
+                </template>
+              </NThing>
+              <template #suffix>
+                <NSpace :size="8">
+                  <NButton size="small" @click="() => handleVerifyVault(snap.id)">
+                    {{ t('vault.verifyOne') }}
+                  </NButton>
+                  <NButton size="small" type="warning" @click="() => openRestoreDialog(snap)">
+                    {{ t('vault.restore') }}
+                  </NButton>
+                </NSpace>
+              </template>
+            </NListItem>
+          </NList>
+          <NEmpty v-else :description="t('vault.noSnapshots')" />
 
           <NText depth="3" tag="small">
             {{ t('backup.description') }}
@@ -492,14 +922,13 @@ onMounted(() => {
       <!-- About Card -->
       <NCard :title="t('generalSettings.about.title')">
         <NSpace vertical :size="16">
-          <NSpace justify="space-between" align="center">
+          <NFlex justify="space-between" align="center">
             <NSpace align="center" :size="12">
               <NText strong>Simpel CRM</NText>
               <NTag size="small" type="info">v{{ currentVersion }}</NTag>
             </NSpace>
-            
+
             <NSpace :size="8">
-              <!-- Check for updates button -->
               <NButton
                 v-if="canAutoUpdate && updateStatus !== 'downloading'"
                 :loading="updateStatus === 'checking'"
@@ -511,8 +940,7 @@ onMounted(() => {
                 </template>
                 {{ t('generalSettings.about.checkUpdates') }}
               </NButton>
-              
-              <!-- Download update button -->
+
               <NButton
                 v-if="updateStatus === 'available'"
                 type="primary"
@@ -523,29 +951,38 @@ onMounted(() => {
                 </template>
                 {{ t('generalSettings.about.download', { version: updateInfo?.version }) }}
               </NButton>
-              
-              <!-- Install/reveal update button -->
+
               <NButton
-                v-if="isReadyToInstall && isMac"
-                type="success"
-                @click="revealUpdate"
+                v-if="isDownloading"
+                @click="cancelDownload"
               >
-                <template #icon>
-                  <NIcon :component="FolderOpenOutline" />
-                </template>
-                {{ t('update.showInFinder') }}
+                {{ t('update.cancelDownload') }}
               </NButton>
+
+              <template v-if="isReadyToInstall && isMac">
+                <NButton type="success" @click="openUpdate">
+                  <template #icon>
+                    <NIcon :component="OpenOutline" />
+                  </template>
+                  {{ t('update.openInstaller') }}
+                </NButton>
+                <NButton @click="revealUpdate">
+                  <template #icon>
+                    <NIcon :component="FolderOpenOutline" />
+                  </template>
+                  {{ t('update.showInFinder') }}
+                </NButton>
+              </template>
               <NButton
                 v-else-if="isReadyToInstall"
                 type="success"
-                @click="installUpdate"
+                @click="confirmAndInstallUpdate"
               >
                 {{ t('generalSettings.about.installRestart') }}
               </NButton>
             </NSpace>
-          </NSpace>
+          </NFlex>
 
-          <!-- Download progress -->
           <NSpace v-if="isDownloading && updateProgress" vertical :size="4">
             <NText depth="3">{{ t('generalSettings.about.downloading') }}</NText>
             <NProgress
@@ -556,11 +993,10 @@ onMounted(() => {
             />
           </NSpace>
 
-          <!-- Status messages -->
           <NAlert v-if="updateStatus === 'not-available'" type="success" :bordered="false">
             {{ t('generalSettings.about.upToDate') }}
           </NAlert>
-          
+
           <NAlert v-if="updateError" type="error" :bordered="false">
             {{ updateError }}
           </NAlert>
@@ -620,6 +1056,77 @@ onMounted(() => {
             :status="resetConfirmationText && resetConfirmationText !== REQUIRED_CONFIRMATION ? 'error' : undefined"
           />
         </NFormItem>
+      </NSpace>
+    </NModal>
+
+    <!-- Encryption Modal -->
+    <NModal
+      v-model:show="showEncryptionModal"
+      preset="dialog"
+      :title="t('vault.encryptionTitle')"
+      :positive-text="t('confirm')"
+      :negative-text="t('cancel')"
+      :positive-button-props="{ type: 'primary', loading: encryptionBusy }"
+      @positive-click="submitEncryptionModal"
+    >
+      <NSpace vertical :size="12">
+        <NAlert v-if="encryptionModalMode === 'enable'" type="warning">
+          {{ t('vault.passphraseWarning') }}
+        </NAlert>
+        <NFormItem :label="t('vault.passphraseLabel')">
+          <NInput
+            v-model:value="encryptionPassphrase"
+            type="password"
+            show-password-on="click"
+          />
+        </NFormItem>
+        <NFormItem
+          v-if="encryptionModalMode === 'enable'"
+          :label="t('vault.passphraseConfirmLabel')"
+        >
+          <NInput
+            v-model:value="encryptionPassphraseConfirm"
+            type="password"
+            show-password-on="click"
+          />
+        </NFormItem>
+        <NAlert v-if="encryptionError" type="error" :bordered="false">
+          {{ encryptionError }}
+        </NAlert>
+      </NSpace>
+    </NModal>
+
+    <!-- Restore Snapshot Modal -->
+    <NModal
+      v-model:show="showRestoreModal"
+      preset="dialog"
+      :title="t('vault.restoreTitle')"
+      :positive-text="t('vault.restore')"
+      :negative-text="t('cancel')"
+      :positive-button-props="{ type: 'warning', loading: isRestoring }"
+      @positive-click="confirmRestoreSnapshot"
+    >
+      <NSpace vertical :size="12">
+        <NText>
+          {{
+            t('vault.restoreConfirm', {
+              date: restoringSnapshot ? new Date(restoringSnapshot.createdAt).toLocaleString() : '',
+            })
+          }}
+        </NText>
+        <NFormItem
+          v-if="restoringSnapshot?.encrypted && !vaultStatus?.encryptionUnlocked"
+          :label="t('vault.restorePassphrasePrompt')"
+        >
+          <NInput
+            v-model:value="restorePassphrase"
+            type="password"
+            show-password-on="click"
+          />
+        </NFormItem>
+        <NAlert v-if="restoreError" type="error" :bordered="false">
+          {{ restoreError }}
+        </NAlert>
       </NSpace>
     </NModal>
   </NSpace>

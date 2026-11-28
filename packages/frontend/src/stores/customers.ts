@@ -45,6 +45,12 @@ export const useCustomerStore = defineStore('customers', () => {
     return customers.value.find((c) => c.id === id);
   }
 
+  function reset(): void {
+    customers.value = [];
+    loading.value = false;
+    error.value = null;
+  }
+
   return {
     customers,
     loading,
@@ -54,5 +60,6 @@ export const useCustomerStore = defineStore('customers', () => {
     updateCustomer,
     deleteCustomer,
     getCustomerById,
+    reset,
   };
 });

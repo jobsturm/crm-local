@@ -15,21 +15,20 @@ import type {
   AgingBucketDto,
   InvoiceStatusBreakdownDto,
   Quarter,
+  DatePreset,
   DocumentDto,
   TimeSeriesRevenueDto,
   TimeGranularity,
 } from '@crm-local/shared';
-import { DEFAULT_SETTINGS } from '@crm-local/shared';
-
-type DatePreset = 'Q1' | 'Q2' | 'Q3' | 'Q4' | 'thisYear' | 'yearToDate' | 'allTime' | 'custom';
+import { DEFAULT_SETTINGS, roundCurrency } from '@crm-local/shared';
+import { badRequest } from '../middleware/error-handler.js';
 
 interface OverviewQueryParams {
   year?: string;
   quarter?: Quarter;
-  // New date range parameters
   preset?: DatePreset;
-  startDate?: string; // ISO date string
-  endDate?: string;   // ISO date string
+  startDate?: string;
+  endDate?: string;
 }
 
 const MONTH_NAMES_EN = [
@@ -47,11 +46,7 @@ const MONTH_NAMES_EN = [
   'December',
 ];
 
-/**
- * Get quarter from month (1-12) based on fiscal year start
- */
 function getQuarterFromMonth(month: number, fiscalYearStart: number): Quarter {
-  // Normalize month to fiscal year (0-11)
   const fiscalMonth = (month - fiscalYearStart + 12) % 12;
   if (fiscalMonth < 3) return 'Q1';
   if (fiscalMonth < 6) return 'Q2';
@@ -59,12 +54,47 @@ function getQuarterFromMonth(month: number, fiscalYearStart: number): Quarter {
   return 'Q4';
 }
 
-/**
- * Get current quarter based on fiscal year
- */
 function getCurrentQuarter(fiscalYearStart: number): Quarter {
   const now = new Date();
   return getQuarterFromMonth(now.getMonth() + 1, fiscalYearStart);
+}
+
+function endOfDay(date: Date): Date {
+  const d = new Date(date);
+  d.setHours(23, 59, 59, 999);
+  return d;
+}
+
+function parseCustomEndDate(str: string): Date {
+  // Date-only strings (YYYY-MM-DD) parse at midnight UTC; treat them as end of that local day
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    const [y, m, day] = str.split('-').map(Number);
+    return new Date(y ?? 2000, (m ?? 1) - 1, day ?? 1, 23, 59, 59, 999);
+  }
+  return new Date(str);
+}
+
+function parseCustomStartDate(str: string): Date {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    const [y, m, day] = str.split('-').map(Number);
+    return new Date(y ?? 2000, (m ?? 1) - 1, day ?? 1, 0, 0, 0, 0);
+  }
+  return new Date(str);
+}
+
+function getQuarterDateRange(
+  quarterIndex: number,
+  year: number,
+  fiscalYearStartMonth: number
+): { startDate: Date; endDate: Date; label: string } {
+  const startMonthZeroBased = fiscalYearStartMonth - 1 + quarterIndex * 3;
+  const startDate = new Date(year, startMonthZeroBased, 1, 0, 0, 0, 0);
+  const endDate = new Date(year, startMonthZeroBased + 3, 0, 23, 59, 59, 999);
+  return {
+    startDate,
+    endDate,
+    label: `Q${quarterIndex + 1} ${year}`,
+  };
 }
 
 /**
@@ -73,84 +103,72 @@ function getCurrentQuarter(fiscalYearStart: number): Quarter {
 function resolveDateRange(
   preset: DatePreset | undefined,
   year: number,
+  fiscalYearStartMonth: number,
   startDateStr?: string,
   endDateStr?: string
 ): { startDate: Date; endDate: Date; label: string } {
   const now = new Date();
-  const currentYear = now.getFullYear();
 
   switch (preset) {
     case 'Q1':
-      return {
-        startDate: new Date(year, 0, 1),
-        endDate: new Date(year, 2, 31),
-        label: `Q1 ${year}`,
-      };
+      return getQuarterDateRange(0, year, fiscalYearStartMonth);
     case 'Q2':
-      return {
-        startDate: new Date(year, 3, 1),
-        endDate: new Date(year, 5, 30),
-        label: `Q2 ${year}`,
-      };
+      return getQuarterDateRange(1, year, fiscalYearStartMonth);
     case 'Q3':
-      return {
-        startDate: new Date(year, 6, 1),
-        endDate: new Date(year, 8, 30),
-        label: `Q3 ${year}`,
-      };
+      return getQuarterDateRange(2, year, fiscalYearStartMonth);
     case 'Q4':
-      return {
-        startDate: new Date(year, 9, 1),
-        endDate: new Date(year, 11, 31),
-        label: `Q4 ${year}`,
-      };
+      return getQuarterDateRange(3, year, fiscalYearStartMonth);
     case 'thisYear':
       return {
-        startDate: new Date(currentYear, 0, 1),
-        endDate: new Date(currentYear, 11, 31),
-        label: `${currentYear}`,
+        startDate: new Date(year, 0, 1, 0, 0, 0, 0),
+        endDate: new Date(year, 11, 31, 23, 59, 59, 999),
+        label: `${year}`,
       };
     case 'yearToDate':
       return {
-        startDate: new Date(currentYear, 0, 1),
-        endDate: now,
-        label: `YTD ${currentYear}`,
+        startDate: new Date(year, 0, 1, 0, 0, 0, 0),
+        endDate: year === now.getFullYear() ? now : new Date(year, 11, 31, 23, 59, 59, 999),
+        label: `YTD ${year}`,
       };
     case 'allTime':
-      // Will be refined to actual invoice dates in the route handler
       return {
-        startDate: new Date(2000, 0, 1), // Placeholder - refined later
-        endDate: now, // At most until today
+        startDate: new Date(2000, 0, 1, 0, 0, 0, 0),
+        endDate: now,
         label: 'All Time',
       };
     case 'custom':
       if (startDateStr && endDateStr) {
+        const startDate = parseCustomStartDate(startDateStr);
+        const endDate = parseCustomEndDate(endDateStr);
+        if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+          throw badRequest('Invalid custom startDate or endDate');
+        }
+        if (startDate > endDate) {
+          throw badRequest('startDate must be before or equal to endDate');
+        }
+        const maxRangeMs = 15 * 366 * 24 * 60 * 60 * 1000;
+        if (endDate.getTime() - startDate.getTime() > maxRangeMs) {
+          throw badRequest('Custom date range cannot exceed 15 years');
+        }
         return {
-          startDate: new Date(startDateStr),
-          endDate: new Date(endDateStr),
+          startDate,
+          endDate,
           label: 'Custom Range',
         };
       }
-      // No custom dates provided, fall back to current quarter
       break;
     default:
       break;
   }
 
-  // Default: current quarter
-  const currentQuarter = getCurrentQuarter(1);
-  const qIndex = parseInt(currentQuarter.charAt(1)) - 1;
-  return {
-    startDate: new Date(currentYear, qIndex * 3, 1),
-    endDate: new Date(currentYear, qIndex * 3 + 3, 0),
-    label: `${currentQuarter} ${currentYear}`,
-  };
+  const currentQuarter = getCurrentQuarter(fiscalYearStartMonth);
+  const qIndex = parseInt(currentQuarter.charAt(1), 10) - 1;
+  return getQuarterDateRange(qIndex, year, fiscalYearStartMonth);
 }
 
 export function createFinancialRoutes(storage: StorageService): Router {
   const router = Router();
 
-  // Get financial overview
   router.get(
     '/overview',
     async (
@@ -160,57 +178,67 @@ export function createFinancialRoutes(storage: StorageService): Router {
     ): Promise<void> => {
       try {
         const db = storage.getDatabase();
-        // fiscalYearStartMonth defaults to 1 (January) - for older databases without this field
         const fiscalYearStartMonth =
           (db.settings as { fiscalYearStartMonth?: number }).fiscalYearStartMonth ??
           DEFAULT_SETTINGS.fiscalYearStartMonth;
 
-        // Parse query params
-        const year = req.query.year ? parseInt(req.query.year) : new Date().getFullYear();
-        const preset = req.query.preset as DatePreset | undefined;
-        
-        // Resolve date range from preset or legacy quarter param
+        const year = req.query.year ? parseInt(req.query.year, 10) : new Date().getFullYear();
+        if (Number.isNaN(year) || year < 1970 || year > 2100) {
+          next(badRequest('Invalid year parameter'));
+          return;
+        }
+        const preset = req.query.preset;
+
         let dateRange: { startDate: Date; endDate: Date; label: string };
         if (preset) {
-          dateRange = resolveDateRange(preset, year, req.query.startDate, req.query.endDate);
+          dateRange = resolveDateRange(
+            preset,
+            year,
+            fiscalYearStartMonth,
+            req.query.startDate,
+            req.query.endDate
+          );
         } else if (req.query.quarter) {
-          // Legacy: convert quarter to preset
-          dateRange = resolveDateRange(req.query.quarter as DatePreset, year);
+          dateRange = resolveDateRange(req.query.quarter, year, fiscalYearStartMonth);
         } else {
-          // Default to current quarter
-          dateRange = resolveDateRange(getCurrentQuarter(fiscalYearStartMonth) as DatePreset, year);
+          dateRange = resolveDateRange(
+            getCurrentQuarter(fiscalYearStartMonth),
+            year,
+            fiscalYearStartMonth
+          );
         }
 
-        // Load all invoices
         const allInvoices = await storage.listDocuments('invoice');
 
-        // For 'allTime' preset, refine the date range to actual invoice dates
         if (preset === 'allTime' && allInvoices.length > 0) {
           const invoiceDates = allInvoices.map((inv) => new Date(inv.createdAt).getTime());
           const minDate = new Date(Math.min(...invoiceDates));
           const maxDate = new Date(Math.max(...invoiceDates));
-          // Start from beginning of the earliest month
-          dateRange.startDate = new Date(minDate.getFullYear(), minDate.getMonth(), 1);
-          // End at the end of current month or latest invoice month, whichever is later
+          dateRange.startDate = new Date(minDate.getFullYear(), minDate.getMonth(), 1, 0, 0, 0, 0);
           const now = new Date();
-          const latestEndDate = new Date(maxDate.getFullYear(), maxDate.getMonth() + 1, 0);
-          const currentEndDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+          const latestEndDate = new Date(
+            maxDate.getFullYear(),
+            maxDate.getMonth() + 1,
+            0,
+            23,
+            59,
+            59,
+            999
+          );
+          const currentEndDate = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
           dateRange.endDate = latestEndDate > currentEndDate ? latestEndDate : currentEndDate;
         }
 
-        // Filter invoices by date range
         const filteredInvoices = allInvoices.filter((inv) => {
           const invDate = new Date(inv.createdAt);
           return invDate >= dateRange.startDate && invDate <= dateRange.endDate;
         });
 
-        // For monthly/YTD stats, we need the full year's data
         const yearInvoices = allInvoices.filter((inv) => {
           const invDate = new Date(inv.createdAt);
           return invDate.getFullYear() === year;
         });
 
-        // Calculate period summary (uses filtered date range)
         const quarterSummary = calculatePeriodSummary(
           filteredInvoices,
           dateRange.startDate,
@@ -218,32 +246,25 @@ export function createFinancialRoutes(storage: StorageService): Router {
           dateRange.label
         );
 
-        // Calculate monthly revenue (full year for chart context)
         const monthlyRevenue = calculateMonthlyRevenue(yearInvoices, year);
-
-        // Calculate YTD totals
         const ytdStats = calculateYTDStats(yearInvoices);
-
-        // Calculate aging buckets (all unpaid invoices)
         const aging = calculateAging(allInvoices);
-
-        // Calculate status breakdown (filtered period)
         const statusBreakdown = calculateStatusBreakdown(filteredInvoices);
 
-        // Calculate previous period comparison
-        const periodDuration = dateRange.endDate.getTime() - dateRange.startDate.getTime();
-        const prevPeriodEnd = new Date(dateRange.startDate.getTime() - 1);
-        const prevPeriodStart = new Date(prevPeriodEnd.getTime() - periodDuration);
+        // Compare against same period one year prior
+        const prevYearStart = new Date(dateRange.startDate);
+        prevYearStart.setFullYear(prevYearStart.getFullYear() - 1);
+        const prevYearEnd = new Date(dateRange.endDate);
+        prevYearEnd.setFullYear(prevYearEnd.getFullYear() - 1);
         const prevPeriodInvoices = allInvoices.filter((inv) => {
           const invDate = new Date(inv.createdAt);
-          return invDate >= prevPeriodStart && invDate <= prevPeriodEnd;
+          return invDate >= prevYearStart && invDate <= prevYearEnd;
         });
         const previousYearComparison = calculatePreviousYearComparisonFromPeriod(
           quarterSummary,
           prevPeriodInvoices
         );
 
-        // Calculate time-series data with appropriate granularity
         const { granularity, data: timeSeriesRevenue } = calculateTimeSeriesRevenue(
           filteredInvoices,
           dateRange.startDate,
@@ -274,16 +295,12 @@ export function createFinancialRoutes(storage: StorageService): Router {
   return router;
 }
 
-/**
- * Calculate summary for any date period
- */
 function calculatePeriodSummary(
   invoices: DocumentDto[],
   startDate: Date,
   endDate: Date,
   label: string
 ): QuarterlyBtwSummaryDto {
-  // Calculate totals
   let totalRevenue = 0;
   let totalVat = 0;
   let paidAmount = 0;
@@ -294,39 +311,34 @@ function calculatePeriodSummary(
   const now = new Date();
 
   for (const inv of invoices) {
-    // Only count PAID invoices for revenue (cash basis accounting)
     if (inv.status === 'paid') {
       totalRevenue += inv.subtotal;
       totalVat += inv.taxAmount;
       paidAmount += inv.total;
 
-      // Track by VAT rate (only for paid invoices)
       const rate = inv.taxRate;
       const existing = vatByRate.get(rate) ?? { revenue: 0, vat: 0 };
-      existing.revenue += inv.subtotal;
-      existing.vat += inv.taxAmount;
+      existing.revenue = roundCurrency(existing.revenue + inv.subtotal);
+      existing.vat = roundCurrency(existing.vat + inv.taxAmount);
       vatByRate.set(rate, existing);
     } else if (inv.status !== 'cancelled' && inv.status !== 'draft') {
-      // Track outstanding/overdue for sent invoices
       outstandingAmount += inv.total;
       const dueDate = new Date(inv.dueDate);
-      if (dueDate < now) {
+      if (dueDate < now || inv.status === 'overdue') {
         overdueAmount += inv.total;
       }
     }
   }
 
-  // Convert VAT breakdown to array
   const vatBreakdown: VatBreakdownDto[] = Array.from(vatByRate.entries())
     .map(([rate, data]) => ({
       rate,
-      revenue: data.revenue,
-      vatAmount: data.vat,
+      revenue: roundCurrency(data.revenue),
+      vatAmount: roundCurrency(data.vat),
     }))
     .sort((a, b) => b.rate - a.rate);
 
-  // Determine quarter from label or date
-  const quarter = (label.match(/Q[1-4]/)?.[0] as Quarter) ?? 'Q1';
+  const quarter = (label.match(/Q[1-4]/)?.[0] as Quarter | undefined) ?? 'Q1';
   const year = startDate.getFullYear();
 
   return {
@@ -334,37 +346,35 @@ function calculatePeriodSummary(
     year,
     startDate: startDate.toISOString(),
     endDate: endDate.toISOString(),
-    totalRevenue,
-    totalVat,
+    totalRevenue: roundCurrency(totalRevenue),
+    totalVat: roundCurrency(totalVat),
     vatBreakdown,
     invoiceCount: invoices.length,
-    paidAmount,
-    outstandingAmount,
-    overdueAmount,
+    paidAmount: roundCurrency(paidAmount),
+    outstandingAmount: roundCurrency(outstandingAmount),
+    overdueAmount: roundCurrency(overdueAmount),
   };
 }
 
-/**
- * Calculate comparison with previous period
- */
 function calculatePreviousYearComparisonFromPeriod(
   currentPeriod: QuarterlyBtwSummaryDto,
   previousPeriodInvoices: DocumentDto[]
 ): { revenue: number; percentageChange: number } | undefined {
-  // Calculate previous period revenue (paid invoices only)
   let prevRevenue = 0;
   for (const inv of previousPeriodInvoices) {
     if (inv.status === 'paid') {
       prevRevenue += inv.subtotal;
     }
   }
+  prevRevenue = roundCurrency(prevRevenue);
 
   if (prevRevenue === 0) {
     return undefined;
   }
 
-  const percentageChange =
-    ((currentPeriod.totalRevenue - prevRevenue) / prevRevenue) * 100;
+  const percentageChange = roundCurrency(
+    ((currentPeriod.totalRevenue - prevRevenue) / prevRevenue) * 100
+  );
 
   return {
     revenue: prevRevenue,
@@ -387,7 +397,6 @@ function calculateMonthlyRevenue(invoices: DocumentDto[], year: number): Monthly
     let outstandingAmount = 0;
 
     for (const inv of monthInvoices) {
-      // Only count PAID invoices for revenue (cash basis accounting)
       if (inv.status === 'paid') {
         revenue += inv.subtotal;
         vatAmount += inv.taxAmount;
@@ -401,20 +410,17 @@ function calculateMonthlyRevenue(invoices: DocumentDto[], year: number): Monthly
       month,
       year,
       monthName: MONTH_NAMES_EN[month - 1] ?? `Month ${String(month)}`,
-      revenue,
-      vatAmount,
+      revenue: roundCurrency(revenue),
+      vatAmount: roundCurrency(vatAmount),
       invoiceCount: monthInvoices.length,
-      paidAmount,
-      outstandingAmount,
+      paidAmount: roundCurrency(paidAmount),
+      outstandingAmount: roundCurrency(outstandingAmount),
     });
   }
 
   return monthlyData;
 }
 
-/**
- * Determine appropriate time granularity based on date range
- */
 function determineGranularity(startDate: Date, endDate: Date): TimeGranularity {
   const diffMs = endDate.getTime() - startDate.getTime();
   const diffDays = diffMs / (1000 * 60 * 60 * 24);
@@ -430,9 +436,6 @@ function determineGranularity(startDate: Date, endDate: Date): TimeGranularity {
   }
 }
 
-/**
- * Calculate time-series revenue data with appropriate granularity
- */
 function calculateTimeSeriesRevenue(
   invoices: DocumentDto[],
   startDate: Date,
@@ -441,56 +444,44 @@ function calculateTimeSeriesRevenue(
   const granularity = determineGranularity(startDate, endDate);
   const data: TimeSeriesRevenueDto[] = [];
 
-  // Generate time periods
   const periods: { start: Date; end: Date; label: string }[] = [];
-  let current = new Date(startDate);
+  let current = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate(), 0, 0, 0, 0);
 
   if (granularity === 'day') {
     while (current <= endDate) {
       const periodStart = new Date(current);
-      const periodEnd = new Date(current);
-      periodEnd.setHours(23, 59, 59, 999);
-      
+      const periodEnd = endOfDay(current);
       const label = periodStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
       periods.push({ start: periodStart, end: periodEnd, label });
-      
       current.setDate(current.getDate() + 1);
     }
   } else if (granularity === 'week') {
-    // Start from beginning of week containing startDate
     const dayOfWeek = current.getDay();
-    current.setDate(current.getDate() - dayOfWeek); // Move to Sunday
-    
+    current.setDate(current.getDate() - dayOfWeek);
+
     let weekNum = 1;
     while (current <= endDate) {
       const periodStart = new Date(current);
       const periodEnd = new Date(current);
       periodEnd.setDate(periodEnd.getDate() + 6);
       periodEnd.setHours(23, 59, 59, 999);
-      
       const label = `Week ${weekNum}`;
       periods.push({ start: periodStart, end: periodEnd, label });
-      
       current.setDate(current.getDate() + 7);
       weekNum++;
     }
   } else {
-    // Month granularity
-    current = new Date(startDate.getFullYear(), startDate.getMonth(), 1);
-    
+    current = new Date(startDate.getFullYear(), startDate.getMonth(), 1, 0, 0, 0, 0);
+
     while (current <= endDate) {
       const periodStart = new Date(current);
-      const periodEnd = new Date(current.getFullYear(), current.getMonth() + 1, 0);
-      periodEnd.setHours(23, 59, 59, 999);
-      
+      const periodEnd = new Date(current.getFullYear(), current.getMonth() + 1, 0, 23, 59, 59, 999);
       const label = periodStart.toLocaleDateString('en-US', { month: 'short' });
       periods.push({ start: periodStart, end: periodEnd, label });
-      
       current.setMonth(current.getMonth() + 1);
     }
   }
 
-  // Calculate stats for each period
   for (const period of periods) {
     const periodInvoices = invoices.filter((inv) => {
       const invDate = new Date(inv.createdAt);
@@ -516,11 +507,11 @@ function calculateTimeSeriesRevenue(
       label: period.label,
       startDate: period.start.toISOString(),
       endDate: period.end.toISOString(),
-      revenue,
-      vatAmount,
+      revenue: roundCurrency(revenue),
+      vatAmount: roundCurrency(vatAmount),
       invoiceCount: periodInvoices.length,
-      paidAmount,
-      outstandingAmount,
+      paidAmount: roundCurrency(paidAmount),
+      outstandingAmount: roundCurrency(outstandingAmount),
     });
   }
 
@@ -532,7 +523,6 @@ function calculateYTDStats(invoices: DocumentDto[]): { revenue: number; vat: num
   let vat = 0;
   let count = 0;
 
-  // Only count PAID invoices for YTD revenue (cash basis accounting)
   for (const inv of invoices) {
     if (inv.status === 'paid') {
       revenue += inv.subtotal;
@@ -541,7 +531,11 @@ function calculateYTDStats(invoices: DocumentDto[]): { revenue: number; vat: num
     }
   }
 
-  return { revenue, vat, count };
+  return {
+    revenue: roundCurrency(revenue),
+    vat: roundCurrency(vat),
+    count,
+  };
 }
 
 function calculateAging(invoices: DocumentDto[]): AgingBucketDto[] {
@@ -553,7 +547,6 @@ function calculateAging(invoices: DocumentDto[]): AgingBucketDto[] {
     { label: '90+ days', count: 0, amount: 0, invoiceIds: [] },
   ];
 
-  // Only consider unpaid, non-cancelled invoices
   const unpaidInvoices = invoices.filter(
     (inv) => inv.status !== 'paid' && inv.status !== 'cancelled' && inv.status !== 'draft'
   );
@@ -561,6 +554,11 @@ function calculateAging(invoices: DocumentDto[]): AgingBucketDto[] {
   for (const inv of unpaidInvoices) {
     const dueDate = new Date(inv.dueDate);
     const daysOverdue = Math.floor((now.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24));
+
+    // Only include invoices that are actually past due
+    if (daysOverdue <= 0) {
+      continue;
+    }
 
     let bucketIndex: number;
     if (daysOverdue <= 30) {
@@ -576,7 +574,7 @@ function calculateAging(invoices: DocumentDto[]): AgingBucketDto[] {
     const bucket = buckets[bucketIndex];
     if (bucket) {
       bucket.count++;
-      bucket.amount += inv.total;
+      bucket.amount = roundCurrency(bucket.amount + inv.total);
       bucket.invoiceIds.push(inv.id);
     }
   }
@@ -590,7 +588,7 @@ function calculateStatusBreakdown(invoices: DocumentDto[]): InvoiceStatusBreakdo
   for (const inv of invoices) {
     const existing = statusMap.get(inv.status) ?? { count: 0, amount: 0 };
     existing.count++;
-    existing.amount += inv.total;
+    existing.amount = roundCurrency(existing.amount + inv.total);
     statusMap.set(inv.status, existing);
   }
 

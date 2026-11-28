@@ -164,11 +164,26 @@ export interface SettingsDto {
   /** Whether automatic backups are enabled */
   backupEnabled?: boolean;
 
-  /** Whether to use a custom backup path instead of {storagePath}/backups */
+  /** Whether to use a custom backup path instead of the default Vault path */
   useCustomBackupPath?: boolean;
 
   /** Custom backup directory path (only used when useCustomBackupPath is true) */
   customBackupPath?: string;
+
+  /** Whether secondary Vault mirror sync is enabled */
+  vaultMirrorEnabled?: boolean;
+
+  /** Secondary Vault mirror directory path */
+  vaultMirrorPath?: string;
+
+  /** Whether Vault snapshot encryption is enabled */
+  vaultEncryptionEnabled?: boolean;
+
+  /** Hex-encoded scrypt salt for passphrase verification */
+  vaultEncryptionSalt?: string;
+
+  /** Encrypted sentinel string for verifying passphrase without storing it */
+  vaultEncryptionCheck?: string;
 
   /** Last updated timestamp */
   updatedAt: string; // ISO 8601 date string
@@ -206,15 +221,39 @@ export interface UpdateSettingsDto {
   dateFormat?: string;
   fiscalYearStartMonth?: FiscalYearStartMonth;
 
-  // Backup settings
+  // Backup & Vault settings
   backupEnabled?: boolean;
   useCustomBackupPath?: boolean;
   customBackupPath?: string;
+  vaultMirrorEnabled?: boolean;
+  vaultMirrorPath?: string;
+  vaultEncryptionEnabled?: boolean;
+  vaultEncryptionSalt?: string;
+  vaultEncryptionCheck?: string;
 }
 
 /** DTO for settings response */
 export interface SettingsResponseDto {
   settings: SettingsDto;
+}
+
+/** Response for changing storage path */
+export interface ChangeStoragePathResponseDto {
+  success: boolean;
+  storagePath: string;
+  message?: string;
+}
+
+/** Response for resetting all data */
+export interface ResetDataResponseDto {
+  success: boolean;
+  message: string;
+}
+
+/** Result of path validation */
+export interface ValidatePathResultDto {
+  ok: boolean;
+  error?: 'not-writable' | 'inside-storage' | 'same-as-vault' | 'invalid-path';
 }
 
 /** Default labels (English) */
@@ -354,7 +393,9 @@ export const DEFAULT_SETTINGS: Omit<SettingsDto, 'storagePath' | 'updatedAt'> = 
   dateFormat: 'DD-MM-YYYY',
   fiscalYearStartMonth: 1, // January - default for Netherlands
 
-  // Backup settings
+  // Backup & Vault settings
   backupEnabled: true,
   useCustomBackupPath: false,
+  vaultMirrorEnabled: false,
+  vaultEncryptionEnabled: false,
 };

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, watch } from 'vue';
+import { ref, nextTick, onMounted, onUnmounted, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
   NCard,
@@ -29,6 +29,7 @@ const store = useSettingsStore();
 
 const loading = ref(false);
 const saving = ref(false);
+const isHydrating = ref(true);
 
 // Form states
 const businessForm = ref<UpdateBusinessDto>({
@@ -117,27 +118,38 @@ const debouncedSaveBusiness = debounce(autoSaveBusiness, 1000);
 const debouncedSaveSettings = debounce(autoSaveSettings, 1000);
 const debouncedSaveLabels = debounce(autoSaveLabels, 1000);
 
-// Watch for changes and auto-save
-watch(businessForm, debouncedSaveBusiness, { deep: true });
-watch(settingsForm, debouncedSaveSettings, { deep: true });
-watch(labelsForm, debouncedSaveLabels, { deep: true });
+// Watch for changes and auto-save (skip during initial hydration)
+watch(businessForm, () => {
+  if (!isHydrating.value) debouncedSaveBusiness();
+}, { deep: true });
+watch(settingsForm, () => {
+  if (!isHydrating.value) debouncedSaveSettings();
+}, { deep: true });
+watch(labelsForm, () => {
+  if (!isHydrating.value) debouncedSaveLabels();
+}, { deep: true });
 
 // Load data
 async function loadData() {
   loading.value = true;
+  isHydrating.value = true;
   try {
     await Promise.all([store.fetchBusiness(), store.fetchSettings()]);
 
     if (store.business) {
       businessForm.value = {
         name: store.business.name,
-        address: store.business.address ?? { street: '', city: '', state: '', postalCode: '', country: '' },
+        address: store.business.address
+          ? { ...store.business.address }
+          : { street: '', city: '', state: '', postalCode: '', country: '' },
         phone: store.business.phone,
         email: store.business.email,
         website: store.business.website,
         taxId: store.business.taxId,
         chamberOfCommerce: store.business.chamberOfCommerce,
-        bankDetails: store.business.bankDetails ?? { bankName: '', accountHolder: '', iban: '', bic: '' },
+        bankDetails: store.business.bankDetails
+          ? { ...store.business.bankDetails }
+          : { bankName: '', accountHolder: '', iban: '', bic: '' },
       };
     }
 
@@ -164,7 +176,9 @@ async function loadData() {
       };
       labelsForm.value = { ...store.settings.labels };
     }
+    await nextTick();
   } finally {
+    isHydrating.value = false;
     loading.value = false;
   }
 }
@@ -176,9 +190,9 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener('message', handleIframeMessage);
-  debouncedSaveBusiness.cancel();
-  debouncedSaveSettings.cancel();
-  debouncedSaveLabels.cancel();
+  debouncedSaveBusiness.flush();
+  debouncedSaveSettings.flush();
+  debouncedSaveLabels.flush();
 });
 </script>
 

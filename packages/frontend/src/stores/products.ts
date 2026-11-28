@@ -45,6 +45,12 @@ export const useProductStore = defineStore('products', () => {
     return products.value.find((p) => p.id === id);
   }
 
+  function reset(): void {
+    products.value = [];
+    loading.value = false;
+    error.value = null;
+  }
+
   return {
     products,
     loading,
@@ -54,5 +60,6 @@ export const useProductStore = defineStore('products', () => {
     updateProduct,
     deleteProduct,
     getProductById,
+    reset,
   };
 });

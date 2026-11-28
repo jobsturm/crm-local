@@ -1,208 +1,311 @@
 /**
  * Electron Main Process
  *
- * Creates the main application window, handles IPC communication, auto-updates,
- * and manages the bundled backend server.
+ * Hardened shell lifecycle:
+ * - Single-instance lock
+ * - Rotating persistent logs
+ * - Crash-resilient backend process supervisor with exponential backoff & graceful shutdown
+ * - Per-session API auth token & OS Keychain Vault passphrase storage (safeStorage)
+ * - Hardened PDF generation & reliable Auto-Updater
  */
 
-import { app, BrowserWindow, ipcMain, dialog, shell } from 'electron';
-import { autoUpdater } from 'electron-updater';
-import { join, dirname } from 'path';
-import { fileURLToPath } from 'url';
-import { fork, type ChildProcess } from 'child_process';
+import { app, BrowserWindow, ipcMain, dialog, shell, safeStorage } from 'electron';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { fork, type ChildProcess } from 'node:child_process';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { writeFile, unlink } from 'node:fs/promises';
+import { homedir, tmpdir } from 'node:os';
+import { logger, getLogsDir } from './logger';
+import {
+  setupAutoUpdater,
+  stopAutoUpdaterTimers,
+  checkForUpdates,
+  downloadUpdate,
+  installUpdate,
+  revealDownloadedUpdate,
+  openDownloadedUpdate,
+  cancelDownload,
+  getUpdaterState,
+} from './updater';
 
-// ESM compatibility - get __dirname equivalent
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-// Disable hardware acceleration for better compatibility
 app.disableHardwareAcceleration();
+
+// Single-instance enforcement prevents two processes corrupting the same database
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+}
+
+interface PersistedConfig {
+  storagePath?: string;
+  vaultPath?: string;
+  encryptedVaultPassphrase?: string;
+}
 
 let mainWindow: BrowserWindow | null = null;
 let backendProcess: ChildProcess | null = null;
 let backendPort = 3456;
+const backendAuthToken = randomBytes(32).toString('hex');
+let isQuitting = false;
+let backendRestartAttempts = 0;
+let lastRestartReset = Date.now();
 
-// Auto-updater state
-let latestAvailableVersion: string | null = null;
-let activeDownloadItem: Electron.DownloadItem | null = null;
-let savedDmgPath: string | null = null;
+process.on('uncaughtException', (err) => {
+  logger.error('Main process uncaughtException', err);
+});
 
-// ============================================================
-// Backend Server Management
-// ============================================================
+process.on('unhandledRejection', (reason) => {
+  logger.error('Main process unhandledRejection', reason);
+});
+
+function getConfigPath(): string {
+  return join(app.getPath('userData'), 'app-config.json');
+}
+
+function readAppConfig(): PersistedConfig {
+  const cfgPath = getConfigPath();
+  if (!existsSync(cfgPath)) return {};
+  try {
+    return JSON.parse(readFileSync(cfgPath, 'utf-8')) as PersistedConfig;
+  } catch (err) {
+    logger.warn(`Failed to parse app-config.json: ${String(err)}`);
+    return {};
+  }
+}
+
+async function writeAppConfigPatch(patch: Partial<PersistedConfig>): Promise<void> {
+  const cfgPath = getConfigPath();
+  const current = readAppConfig();
+  const next = { ...current, ...patch };
+  await writeFile(cfgPath, JSON.stringify(next, null, 2), 'utf-8');
+}
+
+function getDecryptedVaultPassphrase(): string | undefined {
+  const cfg = readAppConfig();
+  if (!cfg.encryptedVaultPassphrase) return undefined;
+  try {
+    if (safeStorage.isEncryptionAvailable()) {
+      return safeStorage.decryptString(Buffer.from(cfg.encryptedVaultPassphrase, 'base64'));
+    }
+  } catch (err) {
+    logger.warn(`Could not decrypt cached vault passphrase: ${String(err)}`);
+  }
+  return undefined;
+}
 
 function getBackendPath(): string {
   if (process.env.VITE_DEV_SERVER_URL) {
-    // Development: use the source directly
-    return join(__dirname, '../../packages/backend/dist-bundle/server.cjs');
+    // In dev mode __dirname is packages/frontend/dist-electron
+    return join(__dirname, '../../backend/dist-bundle/server.cjs');
   }
-  // Production: bundled with the app
   return join(process.resourcesPath, 'backend', 'server.cjs');
 }
 
 function getStoragePath(): string {
-  // Use app's userData directory for storage
+  const cfg = readAppConfig();
+  if (cfg.storagePath && cfg.storagePath.trim().length > 0) {
+    return cfg.storagePath;
+  }
   return join(app.getPath('userData'), 'data');
 }
 
-async function startBackend(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const backendPath = getBackendPath();
-    const storagePath = getStoragePath();
-
-    console.log(`Starting backend from: ${backendPath}`);
-    console.log(`Storage path: ${storagePath}`);
-
-    // Fork the backend process
-    backendProcess = fork(backendPath, [], {
-      env: {
-        ...process.env,
-        CRM_STORAGE_PATH: storagePath,
-        PORT: String(backendPort),
-      },
-      stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
-    });
-
-    let started = false;
-
-    backendProcess.stdout?.on('data', (data: Buffer) => {
-      const message = data.toString();
-      console.log(`[Backend] ${message}`);
-      
-      // Check if server started successfully
-      if (message.includes('CRM Backend running') && !started) {
-        started = true;
-        // Extract port from message if it changed
-        const portMatch = message.match(/localhost:(\d+)/);
-        if (portMatch && portMatch[1]) {
-          backendPort = parseInt(portMatch[1], 10);
-        }
-        resolve(backendPort);
-      }
-    });
-
-    backendProcess.stderr?.on('data', (data: Buffer) => {
-      console.error(`[Backend Error] ${data.toString()}`);
-    });
-
-    backendProcess.on('error', (err) => {
-      console.error('Failed to start backend:', err);
-      if (!started) {
-        reject(err);
-      }
-    });
-
-    backendProcess.on('exit', (code) => {
-      console.log(`Backend process exited with code ${code}`);
-      backendProcess = null;
-    });
-
-    // Timeout after 10 seconds
-    setTimeout(() => {
-      if (!started) {
-        reject(new Error('Backend startup timeout'));
-      }
-    }, 10000);
-  });
-}
-
-function stopBackend(): void {
-  if (backendProcess) {
-    console.log('Stopping backend...');
-    backendProcess.kill();
-    backendProcess = null;
+function getDefaultVaultPath(): string {
+  const cfg = readAppConfig();
+  if (cfg.vaultPath && cfg.vaultPath.trim().length > 0) {
+    return cfg.vaultPath;
   }
+  return join(homedir(), 'Simpel-CRM-Vault');
 }
 
-// ============================================================
-// Auto-Updater Configuration
-// ============================================================
-
-// Configure auto-updater logging
-autoUpdater.logger = console;
-
-// Don't auto-download, let user decide
-autoUpdater.autoDownload = false;
-// Only auto-install on quit for Windows — macOS uses the assisted-download flow
-autoUpdater.autoInstallOnAppQuit = process.platform !== 'darwin';
-
-// We ship UNSIGNED builds (no paid Apple/Windows cert). electron-updater's
-// default Windows signature check would reject unsigned updates, so we override
-// it with a no-op that reports "valid". Trade-off: no defense against a
-// compromised GitHub release; mitigations are HTTPS transport + GitHub-only,
-// self-published releases. macOS never reaches this path (see assisted-download flow).
-// NOTE: assigning `false` is a silent no-op in electron-updater — it MUST be a function.
-(autoUpdater as unknown as { verifyUpdateCodeSignature: (publisherName: string[], path: string) => Promise<string | null> }).verifyUpdateCodeSignature = (_publisherName: string[], _path: string) => Promise.resolve(null);
-
-function setupAutoUpdater() {
-  // Check for updates (only in production, and only if app-update.yml exists)
-  if (!process.env.VITE_DEV_SERVER_URL) {
-    // Check for updates after a short delay
-    setTimeout(async () => {
-      try {
-        // Check if app-update.yml exists (it won't for dev/dir builds)
-        const fs = await import('fs/promises');
-        const updateConfigPath = join(process.resourcesPath, 'app-update.yml');
-        await fs.access(updateConfigPath);
-        
-        // File exists, safe to check for updates
-        autoUpdater.checkForUpdates().catch((err) => {
-          console.log('Auto-update check failed:', err.message);
-        });
-      } catch {
-        // app-update.yml doesn't exist, skip auto-updates silently
-        console.log('Auto-updates disabled (no app-update.yml)');
-      }
-    }, 3000);
-  }
-
-  // Auto-updater events
-  autoUpdater.on('checking-for-update', () => {
-    sendToRenderer('updater:checking');
-  });
-
-  autoUpdater.on('update-available', (info) => {
-    latestAvailableVersion = info.version;
-    sendToRenderer('updater:available', {
-      version: info.version,
-      releaseNotes: info.releaseNotes,
-      releaseDate: info.releaseDate,
-    });
-  });
-
-  autoUpdater.on('update-not-available', () => {
-    sendToRenderer('updater:not-available');
-  });
-
-  autoUpdater.on('download-progress', (progress) => {
-    sendToRenderer('updater:progress', {
-      percent: progress.percent,
-      bytesPerSecond: progress.bytesPerSecond,
-      transferred: progress.transferred,
-      total: progress.total,
-    });
-  });
-
-  autoUpdater.on('update-downloaded', (info) => {
-    sendToRenderer('updater:downloaded', {
-      version: info.version,
-    });
-  });
-
-  autoUpdater.on('error', (err) => {
-    sendToRenderer('updater:error', {
-      message: err.message,
-    });
-  });
-}
-
-function sendToRenderer(channel: string, data?: unknown) {
-  if (mainWindow?.webContents) {
+function sendToRenderer(channel: string, data?: unknown): void {
+  if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
     mainWindow.webContents.send(channel, data);
   }
 }
 
-function createWindow() {
+async function startBackend(): Promise<number> {
+  return new Promise((resolveStart, rejectStart) => {
+    const backendPath = getBackendPath();
+    const storagePath = getStoragePath();
+    const vaultPath = getDefaultVaultPath();
+    const vaultPassphrase = getDecryptedVaultPassphrase();
+
+    logger.info(`Starting backend from: ${backendPath}`);
+    logger.info(`Storage path: ${storagePath}`);
+    logger.info(`Vault path: ${vaultPath}`);
+
+    const childEnv: NodeJS.ProcessEnv = {
+      ...process.env,
+      CRM_STORAGE_PATH: storagePath,
+      CRM_VAULT_PATH: vaultPath,
+      CRM_CONFIG_PATH: getConfigPath(),
+      CRM_AUTH_TOKEN: backendAuthToken,
+      CRM_APP_VERSION: app.getVersion(),
+      PORT: String(backendPort),
+    };
+    if (vaultPassphrase) {
+      childEnv.CRM_VAULT_PASSPHRASE = vaultPassphrase;
+    }
+
+    const child = fork(backendPath, [], {
+      env: childEnv,
+      stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
+    });
+    backendProcess = child;
+
+    let settled = false;
+    let stdoutBuffer = '';
+
+    const startupTimeout = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        rejectStart(new Error('Backend startup timeout (15s)'));
+      }
+    }, 15_000);
+
+    child.stdout?.on('data', (data: Buffer) => {
+      stdoutBuffer += data.toString();
+      const lines = stdoutBuffer.split(/\r?\n/);
+      stdoutBuffer = lines.pop() ?? '';
+
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        logger.info(`[Backend] ${line}`);
+        if (line.includes('CRM Backend running') && !settled) {
+          settled = true;
+          clearTimeout(startupTimeout);
+          const portMatch = line.match(/(?:localhost|127\.0\.0\.1):(\d+)/);
+          if (portMatch?.[1]) {
+            backendPort = parseInt(portMatch[1], 10);
+          }
+          backendRestartAttempts = 0;
+          resolveStart(backendPort);
+        }
+      }
+    });
+
+    child.stderr?.on('data', (data: Buffer) => {
+      logger.error(`[Backend Error] ${data.toString().trim()}`);
+    });
+
+    child.on('error', (err) => {
+      logger.error('Failed to spawn backend', err);
+      if (!settled) {
+        settled = true;
+        clearTimeout(startupTimeout);
+        rejectStart(err);
+      }
+    });
+
+    child.on('exit', (code, signal) => {
+      logger.warn(`Backend process exited (code=${code}, signal=${signal})`);
+      if (backendProcess === child) {
+        backendProcess = null;
+      }
+      if (!settled) {
+        settled = true;
+        clearTimeout(startupTimeout);
+        rejectStart(new Error(`Backend exited prematurely with code ${code}`));
+        return;
+      }
+
+      if (!isQuitting) {
+        void handleUnexpectedBackendExit();
+      }
+    });
+  });
+}
+
+async function handleUnexpectedBackendExit(): Promise<void> {
+  const now = Date.now();
+  if (now - lastRestartReset > 60_000) {
+    backendRestartAttempts = 0;
+    lastRestartReset = now;
+  }
+
+  if (backendRestartAttempts >= 5) {
+    logger.error('Backend crashed too many times in 60s; giving up');
+    sendToRenderer('backend:failed', {
+      message: 'Backend process stopped unexpectedly. Please restart Simpel CRM.',
+    });
+    return;
+  }
+
+  backendRestartAttempts++;
+  const delayMs = Math.min(500 * 2 ** (backendRestartAttempts - 1), 8000);
+  logger.warn(`Restarting backend in ${delayMs}ms (attempt ${backendRestartAttempts}/5)...`);
+  sendToRenderer('backend:restarting', { attempt: backendRestartAttempts });
+
+  await new Promise((r) => setTimeout(r, delayMs));
+  if (isQuitting) return;
+
+  try {
+    backendPort = await startBackend();
+    sendToRenderer('backend:ready', { port: backendPort });
+  } catch (err) {
+    logger.error('Backend restart attempt failed', err);
+    void handleUnexpectedBackendExit();
+  }
+}
+
+async function stopBackendGracefully(): Promise<void> {
+  const child = backendProcess;
+  if (!child) return;
+  backendProcess = null;
+
+  logger.info('Stopping backend gracefully...');
+  await new Promise<void>((resolveStop) => {
+    let finished = false;
+    const finish = (): void => {
+      if (finished) return;
+      finished = true;
+      resolveStop();
+    };
+
+    child.once('exit', finish);
+    try {
+      child.kill('SIGTERM');
+    } catch {
+      finish();
+      return;
+    }
+
+    setTimeout(() => {
+      if (!finished) {
+        logger.warn('Backend did not exit on SIGTERM within 5s, sending SIGKILL');
+        try {
+          child.kill('SIGKILL');
+        } catch {
+          // Ignore
+        }
+        finish();
+      }
+    }, 5000).unref();
+  });
+}
+
+async function triggerPreUpdateSnapshot(): Promise<void> {
+  try {
+    await fetch(`http://127.0.0.1:${backendPort}/api/vault/snapshot`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CRM-Token': backendAuthToken,
+      },
+      body: JSON.stringify({ reason: 'pre-update' }),
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch (err) {
+    logger.warn(`Pre-update snapshot failed or timed out: ${String(err)}`);
+  }
+}
+
+function createWindow(): void {
   mainWindow = new BrowserWindow({
     title: `Simpel CRM v${app.getVersion()}`,
     width: 1400,
@@ -214,21 +317,38 @@ function createWindow() {
       nodeIntegration: false,
       contextIsolation: true,
     },
-    show: false, // Show when ready to prevent flash
+    show: false,
   });
 
-  // Show window when ready
   mainWindow.once('ready-to-show', () => {
     mainWindow?.show();
   });
 
-  // Load the app
+  mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    logger.error(`Renderer process gone: reason=${details.reason}, exitCode=${details.exitCode}`);
+    if (details.reason !== 'clean-exit' && mainWindow && !mainWindow.isDestroyed()) {
+      void dialog
+        .showMessageBox(mainWindow, {
+          type: 'error',
+          title: 'Window Crashed',
+          message: 'The application window encountered an unexpected error.',
+          buttons: ['Reload', 'Quit'],
+          defaultId: 0,
+        })
+        .then(({ response }) => {
+          if (response === 0) {
+            mainWindow?.reload();
+          } else {
+            app.quit();
+          }
+        });
+    }
+  });
+
   if (process.env.VITE_DEV_SERVER_URL) {
-    // Development: load from Vite dev server
     void mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL);
     mainWindow.webContents.openDevTools();
   } else {
-    // Production: load from built files
     void mainWindow.loadFile(join(__dirname, '../dist/index.html'));
   }
 
@@ -237,18 +357,29 @@ function createWindow() {
   });
 }
 
-// App lifecycle
+app.on('second-instance', () => {
+  if (mainWindow) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  }
+});
+
 app.whenReady().then(async () => {
+  if (!gotSingleInstanceLock) return;
+
   try {
-    // Start the backend server first (skip in dev mode with external backend)
     if (!process.env.VITE_DEV_SERVER_URL || process.env.BUNDLE_BACKEND === 'true') {
-      console.log('Starting bundled backend...');
+      logger.info('Starting bundled backend...');
       backendPort = await startBackend();
-      console.log(`Backend started on port ${backendPort}`);
+      logger.info(`Backend started on port ${backendPort}`);
     }
 
     createWindow();
-    setupAutoUpdater();
+    await setupAutoUpdater({
+      sendToRenderer,
+      triggerPreUpdateSnapshot,
+      stopBackendGracefully,
+    });
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {
@@ -256,7 +387,7 @@ app.whenReady().then(async () => {
       }
     });
   } catch (error) {
-    console.error('Failed to start app:', error);
+    logger.error('Failed to start app', error);
     dialog.showErrorBox('Startup Error', `Failed to start backend: ${error}`);
     app.quit();
   }
@@ -266,97 +397,23 @@ app.on('window-all-closed', () => {
   app.quit();
 });
 
-app.on('will-quit', () => {
-  stopBackend();
-});
+app.on('before-quit', (event) => {
+  if (isQuitting) return;
+  isQuitting = true;
+  stopAutoUpdaterTimers();
 
-app.on('quit', () => {
-  stopBackend();
-});
-
-// ============================================================
-// macOS Assisted-Download Flow
-// ============================================================
-
-async function downloadDmgForMac(version: string): Promise<void> {
-  if (!mainWindow) return;
-
-  const dmgUrl = `https://github.com/jobsturm/crm-local/releases/download/v${version}/Simpel-CRM-${version}-mac-universal.dmg`;
-  const downloadsDir = app.getPath('downloads');
-  const targetPath = join(downloadsDir, `Simpel-CRM-${version}-mac-universal.dmg`);
-
-  // HEAD-check: verify the DMG URL exists before downloading
-  try {
-    const { net } = await import('electron');
-    await new Promise<void>((resolve, reject) => {
-      const request = net.request({ method: 'HEAD', url: dmgUrl });
-      request.on('response', (response) => {
-        if (response.statusCode >= 200 && response.statusCode < 400) {
-          resolve();
-        } else {
-          reject(new Error(`DMG not found: HTTP ${response.statusCode}`));
-        }
-      });
-      request.on('error', reject);
-      request.end();
+  if (backendProcess) {
+    event.preventDefault();
+    void stopBackendGracefully().finally(() => {
+      app.quit();
     });
-  } catch (err) {
-    console.error('DMG HEAD-check failed, opening releases page:', err);
-    await shell.openExternal('https://github.com/jobsturm/crm-local/releases/latest');
-    sendToRenderer('updater:error', { message: 'Could not reach update file. Opening releases page in browser.' });
-    return;
   }
-
-  const handleWillDownload = (_event: Electron.Event, item: Electron.DownloadItem) => {
-    if (!item.getURL().includes('mac-universal.dmg')) return;
-
-    item.setSavePath(targetPath);
-    activeDownloadItem = item;
-
-    item.on('updated', (_e, state) => {
-      if (state === 'progressing') {
-        const received = item.getReceivedBytes();
-        const total = item.getTotalBytes();
-        const percent = total > 0 ? (received / total) * 100 : 0;
-        sendToRenderer('updater:progress', {
-          percent,
-          bytesPerSecond: 0,
-          transferred: received,
-          total,
-        });
-      }
-    });
-
-    item.on('done', async (_e, state) => {
-      activeDownloadItem = null;
-      mainWindow?.webContents.session.removeListener('will-download', handleWillDownload);
-
-      if (state === 'completed') {
-        savedDmgPath = item.getSavePath();
-        sendToRenderer('updater:downloaded', { version, filePath: savedDmgPath });
-      } else if (state === 'cancelled') {
-        try {
-          const fs = await import('fs/promises');
-          await fs.unlink(targetPath);
-        } catch {
-          // File may not exist
-        }
-        sendToRenderer('updater:error', { message: 'Download cancelled.' });
-      } else {
-        sendToRenderer('updater:error', { message: 'Download was interrupted. Please try again.' });
-      }
-    });
-  };
-
-  mainWindow.webContents.session.on('will-download', handleWillDownload);
-  mainWindow.webContents.downloadURL(dmgUrl);
-}
+});
 
 // ============================================================
 // IPC Handlers
 // ============================================================
 
-// Save file dialog (for PDF export)
 ipcMain.handle(
   'dialog:saveFile',
   async (
@@ -379,7 +436,6 @@ ipcMain.handle(
   }
 );
 
-// Select directory dialog (for storage path)
 ipcMain.handle(
   'dialog:selectDirectory',
   async (
@@ -401,24 +457,16 @@ ipcMain.handle(
   }
 );
 
-// Generate PDF using printToPDF
 ipcMain.handle(
   'pdf:generate',
   async (_event, html: string, filePath: string): Promise<{ success: boolean; error?: string }> => {
-    const fs = await import('fs/promises');
-    const os = await import('os');
-    const path = await import('path');
-    
-    // Create a temporary HTML file - more reliable than data: URLs on Windows
-    const tempDir = os.tmpdir();
-    const tempHtmlPath = path.join(tempDir, `crm-pdf-${Date.now()}.html`);
-    
+    const tempHtmlPath = join(tmpdir(), `crm-pdf-${randomUUID()}.html`);
+    let pdfWindow: BrowserWindow | null = null;
+
     try {
-      // Write HTML to temporary file
-      await fs.writeFile(tempHtmlPath, html, 'utf-8');
-      
-      // Create a hidden window for PDF generation
-      const pdfWindow = new BrowserWindow({
+      await writeFile(tempHtmlPath, html, 'utf-8');
+
+      pdfWindow = new BrowserWindow({
         show: false,
         webPreferences: {
           nodeIntegration: false,
@@ -426,54 +474,38 @@ ipcMain.handle(
         },
       });
 
-      // Load the HTML from the temporary file
       await pdfWindow.loadFile(tempHtmlPath);
+      await pdfWindow.webContents.executeJavaScript('document.fonts.ready');
+      await new Promise((resolveDelay) => setTimeout(resolveDelay, 200));
 
-      // Wait a bit for content to render
-      await new Promise((resolve) => setTimeout(resolve, 500));
-
-      // Generate PDF
       const pdfData = await pdfWindow.webContents.printToPDF({
         printBackground: true,
         pageSize: 'A4',
-        margins: {
-          top: 0,
-          bottom: 0,
-          left: 0,
-          right: 0,
-        },
+        margins: { top: 0, bottom: 0, left: 0, right: 0 },
       });
 
-      // Write PDF to file
-      await fs.writeFile(filePath, pdfData);
-
-      // Close the PDF window
-      pdfWindow.close();
-
+      await writeFile(filePath, pdfData);
       return { success: true };
     } catch (error) {
+      logger.error('PDF generation failed', error);
       return {
         success: false,
         error: error instanceof Error ? error.message : 'Unknown error generating PDF',
       };
     } finally {
-      // Clean up temporary HTML file
-      try {
-        await fs.unlink(tempHtmlPath);
-      } catch {
-        // Ignore cleanup errors
+      if (pdfWindow && !pdfWindow.isDestroyed()) {
+        pdfWindow.destroy();
       }
+      await unlink(tempHtmlPath).catch(() => undefined);
     }
   }
 );
 
-// Save text file (for UBL XML export)
 ipcMain.handle(
   'file:saveText',
   async (_event, content: string, filePath: string): Promise<{ success: boolean; error?: string }> => {
-    const fs = await import('fs/promises');
     try {
-      await fs.writeFile(filePath, content, 'utf-8');
+      await writeFile(filePath, content, 'utf-8');
       return { success: true };
     } catch (error) {
       return {
@@ -484,77 +516,65 @@ ipcMain.handle(
   }
 );
 
-// ============================================================
-// Auto-Updater IPC Handlers
-// ============================================================
-
-// Check for updates manually
-ipcMain.handle('updater:check', async () => {
+ipcMain.handle('shell:openFolder', async (_event, targetPath: string): Promise<{ success: boolean; error?: string }> => {
   try {
-    const result = await autoUpdater.checkForUpdates();
-    return { success: true, updateInfo: result?.updateInfo };
-  } catch (error) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : 'Failed to check for updates',
-    };
+    if (typeof targetPath !== 'string' || !targetPath) {
+      return { success: false, error: 'Invalid path' };
+    }
+    const resolved = resolve(targetPath);
+    if (!existsSync(resolved) || !statSync(resolved).isDirectory()) {
+      return { success: false, error: 'Directory does not exist' };
+    }
+    const err = await shell.openPath(resolved);
+    return err ? { success: false, error: err } : { success: true };
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : 'Failed to open folder' };
   }
 });
 
-// Download the update (platform-branched)
-ipcMain.handle('updater:download', async () => {
+ipcMain.handle('logs:openFolder', async (): Promise<{ success: boolean; error?: string }> => {
+  const dir = getLogsDir();
+  if (!existsSync(dir)) {
+    return { success: false, error: 'No logs directory yet' };
+  }
+  const err = await shell.openPath(dir);
+  return err ? { success: false, error: err } : { success: true };
+});
+
+// Vault passphrase persistence via OS Keychain (safeStorage)
+ipcMain.handle('vault:savePassphrase', async (_event, passphrase: string): Promise<{ success: boolean }> => {
   try {
-    if (process.platform === 'darwin') {
-      // macOS: manually download DMG to ~/Downloads (Squirrel.Mac cannot install unsigned builds)
-      if (!latestAvailableVersion) {
-        return { success: false, error: 'No update version available. Check for updates first.' };
-      }
-      void downloadDmgForMac(latestAvailableVersion);
-      return { success: true };
-    } else {
-      await autoUpdater.downloadUpdate();
+    if (safeStorage.isEncryptionAvailable() && passphrase) {
+      const encrypted = safeStorage.encryptString(passphrase).toString('base64');
+      await writeAppConfigPatch({ encryptedVaultPassphrase: encrypted });
       return { success: true };
     }
-  } catch (error) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : 'Failed to download update',
-    };
+    return { success: false };
+  } catch {
+    return { success: false };
   }
 });
 
-// Install the update and restart (Windows only — macOS uses reveal flow)
-ipcMain.handle('updater:install', () => {
-  if (process.platform === 'darwin') {
-    return;
-  }
-  autoUpdater.quitAndInstall(false, true);
-});
-
-ipcMain.handle('updater:reveal', () => {
-  if (savedDmgPath) {
-    shell.showItemInFolder(savedDmgPath);
+ipcMain.handle('vault:clearPassphrase', async (): Promise<{ success: boolean }> => {
+  try {
+    await writeAppConfigPatch({ encryptedVaultPassphrase: undefined });
+    return { success: true };
+  } catch {
+    return { success: false };
   }
 });
 
-ipcMain.handle('updater:cancel-download', async () => {
-  if (activeDownloadItem) {
-    activeDownloadItem.cancel();
-    activeDownloadItem = null;
-  }
-});
+// Auto-Updater IPC Handlers
+ipcMain.handle('updater:check', () => checkForUpdates());
+ipcMain.handle('updater:download', () => downloadUpdate());
+ipcMain.handle('updater:install', () => installUpdate());
+ipcMain.handle('updater:reveal', () => revealDownloadedUpdate());
+ipcMain.handle('updater:open', () => openDownloadedUpdate());
+ipcMain.handle('updater:cancel-download', () => cancelDownload());
+ipcMain.handle('updater:get-state', () => getUpdaterState());
 
-// Get current app version
-ipcMain.handle('app:version', () => {
-  return app.getVersion();
-});
-
-// Get backend port
-ipcMain.handle('backend:port', () => {
-  return backendPort;
-});
-
-// Get storage path
-ipcMain.handle('storage:path', () => {
-  return getStoragePath();
-});
+// App & Backend IPC Handlers
+ipcMain.handle('app:version', () => app.getVersion());
+ipcMain.handle('backend:port', () => backendPort);
+ipcMain.handle('backend:authToken', () => backendAuthToken);
+ipcMain.handle('storage:path', () => getStoragePath());

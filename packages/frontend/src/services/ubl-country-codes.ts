@@ -50,10 +50,12 @@ const TWO_LETTER_CODE = /^[A-Za-z]{2}$/;
 
 export function toIso3166Alpha2(country: string | undefined): string | undefined {
   if (!country) return undefined;
+  const normalized = country.trim();
+  if (!normalized) return undefined;
 
-  if (TWO_LETTER_CODE.test(country)) {
-    return country.toUpperCase();
+  if (TWO_LETTER_CODE.test(normalized)) {
+    return normalized.toUpperCase();
   }
 
-  return COUNTRY_MAP[country.toLowerCase()];
+  return COUNTRY_MAP[normalized.toLowerCase()];
 }

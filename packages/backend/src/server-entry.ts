@@ -1,20 +1,19 @@
 /**
  * Backend Server Entry Point for Electron Bundling
  *
- * This file exports a function to start the server, used by Electron's main process.
+ * Reuses createApp / initializeServices from index.ts so standalone and bundled
+ * servers stay identical.
  */
 
-import express from 'express';
-import cors from 'cors';
-import { createRoutes } from './routes/index.js';
-import { errorHandler } from './middleware/error-handler.js';
-import { StorageService } from './services/storage.service.js';
-import { BackupService } from './services/backup.service.js';
-import type { Server } from 'http';
+import type { Server } from 'node:http';
+import { createApp, initializeServices, type AppWithServices } from './index.js';
+import { readPersistedAppConfig } from './utils/app-config.js';
 
 let server: Server | null = null;
-let storageService: StorageService | null = null;
-let backupService: BackupService | null = null;
+let activeApp: AppWithServices | null = null;
+let activePort: number | null = null;
+let activeStoragePath: string | null = null;
+let isShuttingDown = false;
 
 export interface StartServerOptions {
   port?: number;
@@ -30,86 +29,116 @@ export interface ServerInfo {
  * Start the backend server
  */
 export async function startServer(options: StartServerOptions): Promise<ServerInfo> {
-  const { port = 3456, storagePath } = options;
+  const { port = 3456 } = options;
 
-  if (server) {
+  if (server && activePort !== null && activeStoragePath !== null) {
     console.log('Server already running');
-    return { port, storagePath };
+    return { port: activePort, storagePath: activeStoragePath };
   }
 
-  const app = express();
+  // Prefer persisted storage path from app config if available
+  const persisted = await readPersistedAppConfig();
+  const storagePath = persisted.storagePath ?? options.storagePath;
 
-  // Middleware
-  app.use(cors());
-  app.use(express.json());
+  const app = createApp(storagePath);
+  activeApp = app;
+  activeStoragePath = storagePath;
 
-  storageService = new StorageService(storagePath);
-  backupService = new BackupService(storageService);
-
-  app.use('/api', createRoutes(storageService, backupService));
-
-  app.get('/health', (_req, res) => {
-    res.json({ status: 'ok', timestamp: new Date().toISOString() });
-  });
-
-  app.use(errorHandler);
-
-  await storageService.initialize();
-  backupService.start();
-
-  // Start server with port retry logic
+  // Bind HTTP port first, then initialize storage & Vault
   const tryListen = (tryPort: number, maxRetries: number): Promise<ServerInfo> => {
     return new Promise((resolve, reject) => {
-      server = app.listen(tryPort, () => {
-        console.log(`🚀 CRM Backend running on http://localhost:${tryPort}`);
-        console.log(`📁 Storage path: ${storagePath}`);
-        resolve({ port: tryPort, storagePath });
-      });
+      const candidate = app.listen(tryPort, '127.0.0.1');
 
-      server.on('error', (err: NodeJS.ErrnoException) => {
+      const onError = (err: NodeJS.ErrnoException): void => {
         if (err.code === 'EADDRINUSE' && maxRetries > 0) {
           console.log(`Port ${tryPort} is in use, trying ${tryPort + 1}...`);
-          server = null;
+          candidate.close();
           tryListen(tryPort + 1, maxRetries - 1).then(resolve).catch(reject);
         } else {
           reject(err);
         }
+      };
+
+      candidate.once('error', onError);
+      candidate.once('listening', () => {
+        candidate.removeListener('error', onError);
+        server = candidate;
+        activePort = tryPort;
+        console.log(`🚀 CRM Backend running on http://127.0.0.1:${tryPort}`);
+        console.log(`📁 Storage path: ${storagePath}`);
+        resolve({ port: tryPort, storagePath });
       });
     });
   };
 
-  return tryListen(port, 10);
+  await initializeServices(app);
+  try {
+    return await tryListen(port, 10);
+  } catch (err) {
+    app.backupService.stop();
+    throw err;
+  }
 }
 
 /**
- * Stop the backend server
+ * Stop the backend server gracefully (waits for active backup snapshot)
  */
 export async function stopServer(): Promise<void> {
-  backupService?.stop();
-  backupService = null;
+  if (isShuttingDown) return;
+  isShuttingDown = true;
 
-  return new Promise((resolve) => {
-    if (server) {
-      server.close(() => {
-        console.log('🛑 CRM Backend stopped');
-        server = null;
-        storageService = null;
+  try {
+    activeApp?.backupService.stop();
+    await activeApp?.backupService.waitForIdle(15_000);
+
+    await new Promise<void>((resolve) => {
+      if (server) {
+        server.close(() => {
+          console.log('🛑 CRM Backend stopped');
+          server = null;
+          activePort = null;
+          activeApp = null;
+          resolve();
+        });
+        server.closeIdleConnections();
+        setTimeout(() => {
+          server?.closeAllConnections();
+          resolve();
+        }, 3000).unref();
+      } else {
+        activeApp = null;
         resolve();
-      });
-    } else {
-      storageService = null;
-      resolve();
-    }
-  });
+      }
+    });
+  } finally {
+    isShuttingDown = false;
+  }
 }
 
 // Auto-start when run directly (works with both ESM and CJS bundled formats)
-const isMainModule = require.main === module || process.argv[1]?.endsWith('server.cjs');
+const isMainModule =
+  typeof require !== 'undefined' &&
+  typeof module !== 'undefined' &&
+  (require.main === module || Boolean(process.argv[1]?.endsWith('server.cjs')));
 
 if (isMainModule) {
   const storagePath = process.env.CRM_STORAGE_PATH || './data';
   const port = process.env.PORT ? parseInt(process.env.PORT, 10) : 3456;
-  startServer({ storagePath, port }).catch((err) => {
+
+  process.on('uncaughtException', (err) => {
+    console.error('[Backend] Uncaught exception:', err);
+  });
+  process.on('unhandledRejection', (reason) => {
+    console.error('[Backend] Unhandled rejection:', reason);
+  });
+  process.on('SIGINT', () => {
+    void stopServer().then(() => process.exit(0));
+  });
+  process.on('SIGTERM', () => {
+    void stopServer().then(() => process.exit(0));
+  });
+
+  startServer({ storagePath, port }).catch((err: unknown) => {
     console.error('Failed to start server:', err);
     process.exit(1);
   });

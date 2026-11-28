@@ -7,8 +7,8 @@
 
 import type { DatabaseDto } from '@crm-local/shared';
 import { CURRENT_DATABASE_VERSION } from '@crm-local/shared';
-import * as v1_0_0_to_v1_1_0 from './v1.0.0-to-v1.1.0';
-import * as v1_1_0_to_v1_2_0 from './v1.1.0-to-v1.2.0';
+import * as v1_0_0_to_v1_1_0 from './v1.0.0-to-v1.1.0.js';
+import * as v1_1_0_to_v1_2_0 from './v1.1.0-to-v1.2.0.js';
 
 /** Migration function type */
 type MigrationFn = (data: unknown) => DatabaseDto;
@@ -40,12 +40,25 @@ const migrations: Migration[] = [
 ];
 
 /**
- * Compare semantic versions
- * @returns negative if a < b, 0 if equal, positive if a > b
+ * Parse and compare semantic versions (major.minor.patch).
+ * Throws if either version string is missing or contains non-numeric parts.
  */
+function parseVersionParts(version: unknown): number[] {
+  if (typeof version !== 'string' || version.trim() === '') {
+    throw new Error(`Invalid database version: ${String(version)}`);
+  }
+  const parts = version.trim().split('.').map((p) => {
+    if (!/^\d+$/.test(p)) {
+      throw new Error(`Invalid semantic version segment "${p}" in "${version}"`);
+    }
+    return Number(p);
+  });
+  return parts;
+}
+
 function compareVersions(a: string, b: string): number {
-  const partsA = a.split('.').map(Number);
-  const partsB = b.split('.').map(Number);
+  const partsA = parseVersionParts(a);
+  const partsB = parseVersionParts(b);
 
   for (let i = 0; i < Math.max(partsA.length, partsB.length); i++) {
     const partA = partsA[i] ?? 0;
@@ -55,6 +68,20 @@ function compareVersions(a: string, b: string): number {
     }
   }
   return 0;
+}
+
+/**
+ * Reject databases created by a newer incompatible version of the application
+ */
+export function assertCompatibleDatabaseVersion(version: unknown): void {
+  if (typeof version !== 'string' || version.trim() === '') {
+    throw new Error('Database version is missing or invalid');
+  }
+  if (compareVersions(version, CURRENT_DATABASE_VERSION) > 0) {
+    throw new Error(
+      `Database version v${version} is newer than supported v${CURRENT_DATABASE_VERSION}. Please update Simpel CRM.`
+    );
+  }
 }
 
 /**

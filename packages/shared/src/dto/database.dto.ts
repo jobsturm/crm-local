@@ -16,7 +16,7 @@
 
 import type { CustomerDto } from './customer.dto';
 import type { BusinessDto } from './business.dto';
-import type { SettingsDto } from './settings.dto';
+import { DEFAULT_LABELS, DEFAULT_SETTINGS, type SettingsDto } from './settings.dto';
 import type { DocumentDto } from './document.dto';
 import type { ProductDto } from './product.dto';
 
@@ -151,6 +151,27 @@ export const EMPTY_DATABASE: DatabaseDto = {
     updatedAt: new Date().toISOString(),
   },
 };
+
+/**
+ * Create a fresh, deep-cloned empty database instance.
+ * Always use this instead of shallow-spreading EMPTY_DATABASE so nested arrays/maps
+ * are never shared across resets or requests.
+ */
+export function createEmptyDatabase(): DatabaseDto {
+  return {
+    version: CURRENT_DATABASE_VERSION,
+    customers: [],
+    products: [],
+    business: null,
+    settings: {
+      ...DEFAULT_SETTINGS,
+      offerCountersByYear: {},
+      invoiceCountersByYear: {},
+      labels: { ...DEFAULT_LABELS },
+      updatedAt: new Date().toISOString(),
+    },
+  };
+}
 
 /**
  * Create a document file wrapper

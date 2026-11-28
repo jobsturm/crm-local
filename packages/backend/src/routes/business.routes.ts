@@ -8,6 +8,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import type { StorageService } from '../services/storage.service.js';
 import type { BusinessDto, UpdateBusinessDto, BusinessResponseDto } from '@crm-local/shared';
+import { assertPlainObject } from '../utils/validation.js';
 
 export function createBusinessRoutes(storage: StorageService): Router {
   const router = Router();
@@ -30,69 +31,75 @@ export function createBusinessRoutes(storage: StorageService): Router {
       next: NextFunction
     ): Promise<void> => {
       try {
+        assertPlainObject(req.body);
         const data = req.body;
-        const db = storage.getDatabase();
         const now = new Date().toISOString();
-
-        let business: BusinessDto;
-
-        if (db.business) {
-          // Update existing
-          const existingBankDetails = db.business.bankDetails;
-          business = {
-            ...db.business,
-            ...data,
-            address: data.address
-              ? { ...db.business.address, ...data.address }
-              : db.business.address,
-            bankDetails:
-              data.bankDetails && existingBankDetails
-                ? {
-                    bankName: data.bankDetails.bankName ?? existingBankDetails.bankName,
-                    accountHolder:
-                      data.bankDetails.accountHolder ?? existingBankDetails.accountHolder,
-                    iban: data.bankDetails.iban ?? existingBankDetails.iban,
-                    bic: data.bankDetails.bic ?? existingBankDetails.bic,
-                  }
-                : existingBankDetails,
-            updatedAt: now,
-          };
-        } else {
-          // Create new - allow partial data (all fields optional)
-          business = {
-            name: data.name ?? '',
-            address: data.address
-              ? {
-                  street: data.address.street ?? '',
-                  city: data.address.city ?? '',
-                  state: data.address.state ?? '',
-                  postalCode: data.address.postalCode ?? '',
-                  country: data.address.country ?? '',
-                }
-              : { street: '', city: '', state: '', postalCode: '', country: '' },
-            phone: data.phone ?? '',
-            email: data.email ?? '',
-            website: data.website,
-            taxId: data.taxId,
-            chamberOfCommerce: data.chamberOfCommerce,
-            logo: data.logo,
-            bankDetails: data.bankDetails
-              ? {
-                  bankName: data.bankDetails.bankName ?? '',
-                  accountHolder: data.bankDetails.accountHolder ?? '',
-                  iban: data.bankDetails.iban ?? '',
-                  bic: data.bankDetails.bic,
-                }
-              : undefined,
-            updatedAt: now,
-          };
-        }
+        let updatedBusiness: BusinessDto | null = null;
 
         await storage.updateDatabase((db) => {
-          db.business = business;
+          if (db.business) {
+            const existingBankDetails = db.business.bankDetails;
+            const bankDetails = data.bankDetails
+              ? {
+                  bankName: data.bankDetails.bankName ?? existingBankDetails?.bankName ?? '',
+                  accountHolder:
+                    data.bankDetails.accountHolder ?? existingBankDetails?.accountHolder ?? '',
+                  iban: data.bankDetails.iban ?? existingBankDetails?.iban ?? '',
+                  bic: data.bankDetails.bic ?? existingBankDetails?.bic,
+                }
+              : existingBankDetails;
+
+            updatedBusiness = {
+              name: data.name ?? db.business.name,
+              address: data.address
+                ? { ...db.business.address, ...data.address }
+                : db.business.address,
+              phone: data.phone ?? db.business.phone,
+              email: data.email ?? db.business.email,
+              website: data.website !== undefined ? data.website : db.business.website,
+              taxId: data.taxId !== undefined ? data.taxId : db.business.taxId,
+              chamberOfCommerce:
+                data.chamberOfCommerce !== undefined
+                  ? data.chamberOfCommerce
+                  : db.business.chamberOfCommerce,
+              logo: data.logo !== undefined ? data.logo : db.business.logo,
+              bankDetails,
+              updatedAt: now,
+            };
+          } else {
+            updatedBusiness = {
+              name: data.name ?? '',
+              address: data.address
+                ? {
+                    street: data.address.street ?? '',
+                    city: data.address.city ?? '',
+                    state: data.address.state ?? '',
+                    postalCode: data.address.postalCode ?? '',
+                    country: data.address.country ?? '',
+                  }
+                : { street: '', city: '', state: '', postalCode: '', country: '' },
+              phone: data.phone ?? '',
+              email: data.email ?? '',
+              website: data.website,
+              taxId: data.taxId,
+              chamberOfCommerce: data.chamberOfCommerce,
+              logo: data.logo,
+              bankDetails: data.bankDetails
+                ? {
+                    bankName: data.bankDetails.bankName ?? '',
+                    accountHolder: data.bankDetails.accountHolder ?? '',
+                    iban: data.bankDetails.iban ?? '',
+                    bic: data.bankDetails.bic,
+                  }
+                : undefined,
+              updatedAt: now,
+            };
+          }
+
+          db.business = updatedBusiness;
         });
 
-        res.json({ business });
+        res.json({ business: updatedBusiness as unknown as BusinessDto });
       } catch (error) {
         next(error);
       }

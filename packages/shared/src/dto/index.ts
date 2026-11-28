@@ -69,6 +69,9 @@ export type {
   SettingsDto,
   UpdateSettingsDto,
   SettingsResponseDto,
+  ChangeStoragePathResponseDto,
+  ResetDataResponseDto,
+  ValidatePathResultDto,
 } from './settings.dto';
 export {
   DEFAULT_LABELS,
@@ -80,6 +83,7 @@ export {
 // Financial DTOs
 export type {
   Quarter,
+  DatePreset,
   TimeGranularity,
   TimeSeriesRevenueDto,
   MonthlyRevenueDto,
@@ -89,6 +93,7 @@ export type {
   InvoiceStatusBreakdownDto,
   FinancialOverviewDto,
   FinancialOverviewRequestDto,
+  FinancialOverviewParamsDto,
   FinancialOverviewResponseDto,
 } from './financial.dto';
 
@@ -127,6 +132,24 @@ export {
   CURRENT_DOCUMENT_VERSION,
   CURRENT_INVOICE_VERSION,
   EMPTY_DATABASE,
+  createEmptyDatabase,
   createDocumentFile,
   createInvoiceFile,
 } from './database.dto';
+
+// Vault & Backup DTOs
+export type {
+  VaultSnapshotReason,
+  VaultFileEntryDto,
+  VaultEncryptionMetadataDto,
+  VaultSnapshotStatsDto,
+  VaultManifestDto,
+  VaultSnapshotSummaryDto,
+  VaultVerifyResultDto,
+  VaultStatusDto,
+  VaultRunResultDto,
+  VaultRestoreErrorCode,
+  VaultRestoreResultDto,
+  BackupResultDto,
+  BackupInfoDto,
+} from './vault.dto';

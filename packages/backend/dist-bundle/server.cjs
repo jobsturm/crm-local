@@ -33,7 +33,7 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // ../../node_modules/depd/index.js
 var require_depd = __commonJS({
   "../../node_modules/depd/index.js"(exports2, module2) {
-    var relative = require("path").relative;
+    var relative2 = require("path").relative;
     module2.exports = depd;
     var basePath = process.cwd();
     function containsNamespace(str, namespace) {
@@ -225,7 +225,7 @@ var require_depd = __commonJS({
       return formatted;
     }
     function formatLocation(callSite) {
-      return relative(basePath, callSite[0]) + ":" + callSite[1] + ":" + callSite[2];
+      return relative2(basePath, callSite[0]) + ":" + callSite[1] + ":" + callSite[2];
     }
     function getStack() {
       var limit = Error.stackTraceLimit;
@@ -4621,13 +4621,13 @@ var require_extend_node = __commonJS({
         };
         var SlowBuffer = require("buffer").SlowBuffer;
         original.SlowBufferToString = SlowBuffer.prototype.toString;
-        SlowBuffer.prototype.toString = function(encoding, start, end) {
+        SlowBuffer.prototype.toString = function(encoding, start2, end) {
           encoding = String(encoding || "utf8").toLowerCase();
           if (Buffer2.isNativeEncoding(encoding))
-            return original.SlowBufferToString.call(this, encoding, start, end);
-          if (typeof start == "undefined") start = 0;
+            return original.SlowBufferToString.call(this, encoding, start2, end);
+          if (typeof start2 == "undefined") start2 = 0;
           if (typeof end == "undefined") end = this.length;
-          return iconv.decode(this.slice(start, end), encoding);
+          return iconv.decode(this.slice(start2, end), encoding);
         };
         original.SlowBufferWrite = SlowBuffer.prototype.write;
         SlowBuffer.prototype.write = function(string, offset, length, encoding) {
@@ -4674,13 +4674,13 @@ var require_extend_node = __commonJS({
           return iconv.encode(str, encoding).length;
         };
         original.BufferToString = Buffer2.prototype.toString;
-        Buffer2.prototype.toString = function(encoding, start, end) {
+        Buffer2.prototype.toString = function(encoding, start2, end) {
           encoding = String(encoding || "utf8").toLowerCase();
           if (Buffer2.isNativeEncoding(encoding))
-            return original.BufferToString.call(this, encoding, start, end);
-          if (typeof start == "undefined") start = 0;
+            return original.BufferToString.call(this, encoding, start2, end);
+          if (typeof start2 == "undefined") start2 = 0;
           if (typeof end == "undefined") end = this.length;
-          return iconv.decode(this.slice(start, end), encoding);
+          return iconv.decode(this.slice(start2, end), encoding);
         };
         original.BufferWrite = Buffer2.prototype.write;
         Buffer2.prototype.write = function(string, offset, length, encoding) {
@@ -4943,10 +4943,10 @@ var require_raw_body = __commonJS({
       if (done) {
         return readStream(stream, encoding, length, limit, wrap(done));
       }
-      return new Promise(function executor(resolve, reject) {
+      return new Promise(function executor(resolve4, reject) {
         readStream(stream, encoding, length, limit, function onRead(err, buf) {
           if (err) return reject(err);
-          resolve(buf);
+          resolve4(buf);
         });
       });
     }
@@ -19220,11 +19220,11 @@ var require_view = __commonJS({
     var debug = require_src3()("express:view");
     var path3 = require("path");
     var fs2 = require("fs");
-    var dirname2 = path3.dirname;
+    var dirname4 = path3.dirname;
     var basename2 = path3.basename;
     var extname = path3.extname;
-    var join3 = path3.join;
-    var resolve = path3.resolve;
+    var join4 = path3.join;
+    var resolve4 = path3.resolve;
     module2.exports = View;
     function View(name, options) {
       var opts = options || {};
@@ -19258,8 +19258,8 @@ var require_view = __commonJS({
       debug('lookup "%s"', name);
       for (var i = 0; i < roots.length && !path4; i++) {
         var root = roots[i];
-        var loc = resolve(root, name);
-        var dir = dirname2(loc);
+        var loc = resolve4(root, name);
+        var dir = dirname4(loc);
         var file = basename2(loc);
         path4 = this.resolve(dir, file);
       }
@@ -19269,16 +19269,16 @@ var require_view = __commonJS({
       debug('render "%s"', this.path);
       this.engine(this.path, options, callback);
     };
-    View.prototype.resolve = function resolve2(dir, file) {
+    View.prototype.resolve = function resolve5(dir, file) {
       var ext = this.ext;
-      var path4 = join3(dir, file);
-      var stat = tryStat(path4);
-      if (stat && stat.isFile()) {
+      var path4 = join4(dir, file);
+      var stat2 = tryStat(path4);
+      if (stat2 && stat2.isFile()) {
         return path4;
       }
-      path4 = join3(dir, basename2(file, ext), "index" + ext);
-      stat = tryStat(path4);
-      if (stat && stat.isFile()) {
+      path4 = join4(dir, basename2(file, ext), "index" + ext);
+      stat2 = tryStat(path4);
+      if (stat2 && stat2.isFile()) {
         return path4;
       }
     };
@@ -19972,9 +19972,9 @@ var require_etag = __commonJS({
       }
       return obj && typeof obj === "object" && "ctime" in obj && toString.call(obj.ctime) === "[object Date]" && "mtime" in obj && toString.call(obj.mtime) === "[object Date]" && "ino" in obj && typeof obj.ino === "number" && "size" in obj && typeof obj.size === "number";
     }
-    function stattag(stat) {
-      var mtime = stat.mtime.getTime().toString(16);
-      var size = stat.size.toString(16);
+    function stattag(stat2) {
+      var mtime = stat2.mtime.getTime().toString(16);
+      var size = stat2.size.toString(16);
       return '"' + size + "-" + mtime + '"';
     }
   }
@@ -20030,24 +20030,24 @@ var require_fresh = __commonJS({
     function parseTokenList(str) {
       var end = 0;
       var list = [];
-      var start = 0;
+      var start2 = 0;
       for (var i = 0, len = str.length; i < len; i++) {
         switch (str.charCodeAt(i)) {
           case 32:
-            if (start === end) {
-              start = end = i + 1;
+            if (start2 === end) {
+              start2 = end = i + 1;
             }
             break;
           case 44:
-            list.push(str.substring(start, end));
-            start = end = i + 1;
+            list.push(str.substring(start2, end));
+            start2 = end = i + 1;
             break;
           default:
             end = i + 1;
             break;
         }
       }
-      list.push(str.substring(start, end));
+      list.push(str.substring(start2, end));
       return list;
     }
   }
@@ -20248,10 +20248,10 @@ var require_range_parser = __commonJS({
       ranges.type = str.slice(0, index);
       for (var i = 0; i < arr.length; i++) {
         var range = arr[i].split("-");
-        var start = parseInt(range[0], 10);
+        var start2 = parseInt(range[0], 10);
         var end = parseInt(range[1], 10);
-        if (isNaN(start)) {
-          start = size - end;
+        if (isNaN(start2)) {
+          start2 = size - end;
           end = size - 1;
         } else if (isNaN(end)) {
           end = size - 1;
@@ -20259,11 +20259,11 @@ var require_range_parser = __commonJS({
         if (end > size - 1) {
           end = size - 1;
         }
-        if (isNaN(start) || isNaN(end) || start > end || start < 0) {
+        if (isNaN(start2) || isNaN(end) || start2 > end || start2 < 0) {
           continue;
         }
         ranges.push({
-          start,
+          start: start2,
           end
         });
       }
@@ -20333,10 +20333,10 @@ var require_send = __commonJS({
     var Stream = require("stream");
     var util = require("util");
     var extname = path3.extname;
-    var join3 = path3.join;
+    var join4 = path3.join;
     var normalize = path3.normalize;
-    var resolve = path3.resolve;
-    var sep = path3.sep;
+    var resolve4 = path3.resolve;
+    var sep3 = path3.sep;
     var BYTES_RANGE_REGEXP = /^ *bytes=/;
     var MAX_MAXAGE = 60 * 60 * 24 * 365 * 1e3;
     var UP_PATH_REGEXP = /(?:^|[\\/])\.\.(?:[\\/]|$)/;
@@ -20372,7 +20372,7 @@ var require_send = __commonJS({
       this._maxage = opts.maxAge || opts.maxage;
       this._maxage = typeof this._maxage === "string" ? ms(this._maxage) : Number(this._maxage);
       this._maxage = !isNaN(this._maxage) ? Math.min(Math.max(0, this._maxage), MAX_MAXAGE) : 0;
-      this._root = opts.root ? resolve(opts.root) : null;
+      this._root = opts.root ? resolve4(opts.root) : null;
       if (!this._root && opts.from) {
         this.from(opts.from);
       }
@@ -20396,7 +20396,7 @@ var require_send = __commonJS({
       return this;
     }, "send.index: pass index as option");
     SendStream.prototype.root = function root(path4) {
-      this._root = resolve(String(path4));
+      this._root = resolve4(String(path4));
       debug("root %s", this._root);
       return this;
     };
@@ -20544,31 +20544,31 @@ var require_send = __commonJS({
       var parts;
       if (root !== null) {
         if (path4) {
-          path4 = normalize("." + sep + path4);
+          path4 = normalize("." + sep3 + path4);
         }
         if (UP_PATH_REGEXP.test(path4)) {
           debug('malicious path "%s"', path4);
           this.error(403);
           return res;
         }
-        parts = path4.split(sep);
-        path4 = normalize(join3(root, path4));
+        parts = path4.split(sep3);
+        path4 = normalize(join4(root, path4));
       } else {
         if (UP_PATH_REGEXP.test(path4)) {
           debug('malicious path "%s"', path4);
           this.error(403);
           return res;
         }
-        parts = normalize(path4).split(sep);
-        path4 = resolve(path4);
+        parts = normalize(path4).split(sep3);
+        path4 = resolve4(path4);
       }
       if (containsDotFile(parts)) {
-        var access = this._dotfiles;
-        if (access === void 0) {
-          access = parts[parts.length - 1][0] === "." ? this._hidden ? "allow" : "ignore" : "allow";
+        var access3 = this._dotfiles;
+        if (access3 === void 0) {
+          access3 = parts[parts.length - 1][0] === "." ? this._hidden ? "allow" : "ignore" : "allow";
         }
-        debug('%s dotfile "%s"', access, path4);
-        switch (access) {
+        debug('%s dotfile "%s"', access3, path4);
+        switch (access3) {
           case "allow":
             break;
           case "deny":
@@ -20587,8 +20587,8 @@ var require_send = __commonJS({
       this.sendFile(path4);
       return res;
     };
-    SendStream.prototype.send = function send2(path4, stat) {
-      var len = stat.size;
+    SendStream.prototype.send = function send2(path4, stat2) {
+      var len = stat2.size;
       var options = this.options;
       var opts = {};
       var res = this.res;
@@ -20600,7 +20600,7 @@ var require_send = __commonJS({
         return;
       }
       debug('pipe "%s"', path4);
-      this.setHeader(path4, stat);
+      this.setHeader(path4, stat2);
       this.type(path4);
       if (this.isConditionalGET()) {
         if (this.isPreconditionFailure()) {
@@ -20656,14 +20656,14 @@ var require_send = __commonJS({
       var i = 0;
       var self = this;
       debug('stat "%s"', path4);
-      fs2.stat(path4, function onstat(err, stat) {
-        if (err && err.code === "ENOENT" && !extname(path4) && path4[path4.length - 1] !== sep) {
+      fs2.stat(path4, function onstat(err, stat2) {
+        if (err && err.code === "ENOENT" && !extname(path4) && path4[path4.length - 1] !== sep3) {
           return next(err);
         }
         if (err) return self.onStatError(err);
-        if (stat.isDirectory()) return self.redirect(path4);
-        self.emit("file", path4, stat);
-        self.send(path4, stat);
+        if (stat2.isDirectory()) return self.redirect(path4);
+        self.emit("file", path4, stat2);
+        self.send(path4, stat2);
       });
       function next(err) {
         if (self._extensions.length <= i) {
@@ -20671,11 +20671,11 @@ var require_send = __commonJS({
         }
         var p = path4 + "." + self._extensions[i++];
         debug('stat "%s"', p);
-        fs2.stat(p, function(err2, stat) {
+        fs2.stat(p, function(err2, stat2) {
           if (err2) return next(err2);
-          if (stat.isDirectory()) return next();
-          self.emit("file", p, stat);
-          self.send(p, stat);
+          if (stat2.isDirectory()) return next();
+          self.emit("file", p, stat2);
+          self.send(p, stat2);
         });
       }
     };
@@ -20687,13 +20687,13 @@ var require_send = __commonJS({
           if (err) return self.onStatError(err);
           return self.error(404);
         }
-        var p = join3(path4, self._index[i]);
+        var p = join4(path4, self._index[i]);
         debug('stat "%s"', p);
-        fs2.stat(p, function(err2, stat) {
+        fs2.stat(p, function(err2, stat2) {
           if (err2) return next(err2);
-          if (stat.isDirectory()) return next();
-          self.emit("file", p, stat);
-          self.send(p, stat);
+          if (stat2.isDirectory()) return next();
+          self.emit("file", p, stat2);
+          self.send(p, stat2);
         });
       }
       next();
@@ -20728,9 +20728,9 @@ var require_send = __commonJS({
       debug("content-type %s", type2);
       res.setHeader("Content-Type", type2 + (charset ? "; charset=" + charset : ""));
     };
-    SendStream.prototype.setHeader = function setHeader(path4, stat) {
+    SendStream.prototype.setHeader = function setHeader(path4, stat2) {
       var res = this.res;
-      this.emit("headers", res, path4, stat);
+      this.emit("headers", res, path4, stat2);
       if (this._acceptRanges && !res.getHeader("Accept-Ranges")) {
         debug("accept ranges");
         res.setHeader("Accept-Ranges", "bytes");
@@ -20744,12 +20744,12 @@ var require_send = __commonJS({
         res.setHeader("Cache-Control", cacheControl);
       }
       if (this._lastModified && !res.getHeader("Last-Modified")) {
-        var modified = stat.mtime.toUTCString();
+        var modified = stat2.mtime.toUTCString();
         debug("modified %s", modified);
         res.setHeader("Last-Modified", modified);
       }
       if (this._etag && !res.getHeader("ETag")) {
-        var val = etag(stat);
+        var val = etag(stat2);
         debug("etag %s", val);
         res.setHeader("ETag", val);
       }
@@ -20822,27 +20822,27 @@ var require_send = __commonJS({
     function parseTokenList(str) {
       var end = 0;
       var list = [];
-      var start = 0;
+      var start2 = 0;
       for (var i = 0, len = str.length; i < len; i++) {
         switch (str.charCodeAt(i)) {
           case 32:
-            if (start === end) {
-              start = end = i + 1;
+            if (start2 === end) {
+              start2 = end = i + 1;
             }
             break;
           case 44:
-            if (start !== end) {
-              list.push(str.substring(start, end));
+            if (start2 !== end) {
+              list.push(str.substring(start2, end));
             }
-            start = end = i + 1;
+            start2 = end = i + 1;
             break;
           default:
             end = i + 1;
             break;
         }
       }
-      if (start !== end) {
-        list.push(str.substring(start, end));
+      if (start2 !== end) {
+        list.push(str.substring(start2, end));
       }
       return list;
     }
@@ -20876,27 +20876,27 @@ var require_forwarded = __commonJS({
     function parse(header) {
       var end = header.length;
       var list = [];
-      var start = header.length;
+      var start2 = header.length;
       for (var i = header.length - 1; i >= 0; i--) {
         switch (header.charCodeAt(i)) {
           case 32:
-            if (start === end) {
-              start = end = i;
+            if (start2 === end) {
+              start2 = end = i;
             }
             break;
           case 44:
-            if (start !== end) {
-              list.push(header.substring(start, end));
+            if (start2 !== end) {
+              list.push(header.substring(start2, end));
             }
-            start = end = i;
+            start2 = end = i;
             break;
           default:
-            start = i;
+            start2 = i;
             break;
         }
       }
-      if (start !== end) {
-        list.push(header.substring(start, end));
+      if (start2 !== end) {
+        list.push(header.substring(start2, end));
       }
       return list;
     }
@@ -21826,7 +21826,7 @@ var require_application = __commonJS({
   "../../node_modules/express/lib/application.js"(exports2, module2) {
     "use strict";
     var finalhandler = require_finalhandler();
-    var Router8 = require_router();
+    var Router11 = require_router();
     var methods = require_methods();
     var middleware = require_init();
     var query = require_query();
@@ -21839,7 +21839,7 @@ var require_application = __commonJS({
     var deprecate = require_depd()("express");
     var flatten = require_array_flatten();
     var merge = require_utils_merge();
-    var resolve = require("path").resolve;
+    var resolve4 = require("path").resolve;
     var setPrototypeOf = require_setprototypeof();
     var hasOwnProperty = Object.prototype.hasOwnProperty;
     var slice = Array.prototype.slice;
@@ -21878,7 +21878,7 @@ var require_application = __commonJS({
       this.mountpath = "/";
       this.locals.settings = this.settings;
       this.set("view", View);
-      this.set("views", resolve("views"));
+      this.set("views", resolve4("views"));
       this.set("jsonp callback name", "callback");
       if (env === "production") {
         this.enable("view cache");
@@ -21891,7 +21891,7 @@ var require_application = __commonJS({
     };
     app.lazyrouter = function lazyrouter() {
       if (!this._router) {
-        this._router = new Router8({
+        this._router = new Router11({
           caseSensitive: this.enabled("case sensitive routing"),
           strict: this.enabled("strict routing")
         });
@@ -23066,24 +23066,24 @@ var require_vary = __commonJS({
     function parse(header) {
       var end = 0;
       var list = [];
-      var start = 0;
+      var start2 = 0;
       for (var i = 0, len = header.length; i < len; i++) {
         switch (header.charCodeAt(i)) {
           case 32:
-            if (start === end) {
-              start = end = i + 1;
+            if (start2 === end) {
+              start2 = end = i + 1;
             }
             break;
           case 44:
-            list.push(header.substring(start, end));
-            start = end = i + 1;
+            list.push(header.substring(start2, end));
+            start2 = end = i + 1;
             break;
           default:
             end = i + 1;
             break;
         }
       }
-      list.push(header.substring(start, end));
+      list.push(header.substring(start2, end));
       return list;
     }
     function vary(res, field) {
@@ -23123,7 +23123,7 @@ var require_response = __commonJS({
     var send = require_send();
     var extname = path3.extname;
     var mime = send.mime;
-    var resolve = path3.resolve;
+    var resolve4 = path3.resolve;
     var vary = require_vary();
     var res = Object.create(http.ServerResponse.prototype);
     module2.exports = res;
@@ -23382,7 +23382,7 @@ var require_response = __commonJS({
       }
       opts = Object.create(opts);
       opts.headers = headers;
-      var fullPath = !opts.root ? resolve(path4) : path4;
+      var fullPath = !opts.root ? resolve4(path4) : path4;
       return this.sendFile(fullPath, opts, done);
     };
     res.contentType = res.type = function contentType(type) {
@@ -23648,7 +23648,7 @@ var require_serve_static = __commonJS({
     var encodeUrl = require_encodeurl();
     var escapeHtml = require_escape_html();
     var parseUrl = require_parseurl();
-    var resolve = require("path").resolve;
+    var resolve4 = require("path").resolve;
     var send = require_send();
     var url = require("url");
     module2.exports = serveStatic;
@@ -23668,7 +23668,7 @@ var require_serve_static = __commonJS({
         throw new TypeError("option setHeaders must be function");
       }
       opts.maxage = opts.maxage || opts.maxAge || 0;
-      opts.root = resolve(root);
+      opts.root = resolve4(root);
       var onDirectory = redirect ? createRedirectDirectoryListener() : createNotFoundDirectoryListener();
       return function serveStatic2(req, res, next) {
         if (req.method !== "GET" && req.method !== "HEAD") {
@@ -23755,7 +23755,7 @@ var require_express = __commonJS({
     var mixin = require_merge_descriptors();
     var proto = require_application();
     var Route = require_route();
-    var Router8 = require_router();
+    var Router11 = require_router();
     var req = require_request();
     var res = require_response();
     exports2 = module2.exports = createApplication;
@@ -23778,7 +23778,7 @@ var require_express = __commonJS({
     exports2.request = req;
     exports2.response = res;
     exports2.Route = Route;
-    exports2.Router = Router8;
+    exports2.Router = Router11;
     exports2.json = bodyParser.json;
     exports2.query = require_query();
     exports2.raw = bodyParser.raw;
@@ -24108,11 +24108,15 @@ __export(server_entry_exports, {
   stopServer: () => stopServer
 });
 module.exports = __toCommonJS(server_entry_exports);
-var import_express8 = __toESM(require_express2(), 1);
+
+// src/index.ts
+var import_express11 = __toESM(require_express2(), 1);
 var import_cors = __toESM(require_lib3(), 1);
+var import_node_path7 = require("node:path");
+var import_node_url = require("node:url");
 
 // src/routes/index.ts
-var import_express7 = __toESM(require_express2(), 1);
+var import_express10 = __toESM(require_express2(), 1);
 
 // src/routes/customer.routes.ts
 var import_express = __toESM(require_express2(), 1);
@@ -24173,7 +24177,11 @@ var ApiError = class extends Error {
     this.name = "ApiError";
   }
 };
-function errorHandler(err, _req, res, _next) {
+function errorHandler(err, _req, res, next) {
+  if (res.headersSent) {
+    next(err);
+    return;
+  }
   if (process.env.NODE_ENV !== "test") {
     console.error("Error:", err);
   }
@@ -24185,6 +24193,25 @@ function errorHandler(err, _req, res, _next) {
       details: err.details
     };
     res.status(err.statusCode).json(response2);
+    return;
+  }
+  const bodyErr = err;
+  if (bodyErr.type === "entity.parse.failed" || err instanceof SyntaxError && bodyErr.status === 400) {
+    const response2 = {
+      statusCode: 400,
+      message: "Malformed JSON request body",
+      error: "BadRequest"
+    };
+    res.status(400).json(response2);
+    return;
+  }
+  if (bodyErr.type === "entity.too.large" || bodyErr.status === 413) {
+    const response2 = {
+      statusCode: 413,
+      message: "Request payload is too large",
+      error: "PayloadTooLarge"
+    };
+    res.status(413).json(response2);
     return;
   }
   const response = {
@@ -24200,535 +24227,13 @@ function notFound(message) {
 function badRequest(message, details) {
   return new ApiError(400, message, details);
 }
-
-// src/routes/customer.routes.ts
-function createCustomerRoutes(storage) {
-  const router = (0, import_express.Router)();
-  router.get("/", (_req, res) => {
-    const db = storage.getDatabase();
-    res.json({
-      customers: db.customers,
-      total: db.customers.length
-    });
-  });
-  router.get(
-    "/:id",
-    (req, res, next) => {
-      const db = storage.getDatabase();
-      const customer = db.customers.find((c) => c.id === req.params.id);
-      if (!customer) {
-        next(notFound(`Customer not found: ${req.params.id}`));
-        return;
-      }
-      res.json({ customer });
-    }
-  );
-  router.post(
-    "/",
-    async (req, res, next) => {
-      try {
-        const data = req.body;
-        if (!data.name || !data.email) {
-          next(badRequest("Name and email are required"));
-          return;
-        }
-        const now = (/* @__PURE__ */ new Date()).toISOString();
-        const customer = {
-          id: v4_default(),
-          name: data.name,
-          email: data.email,
-          phone: data.phone || "",
-          company: data.company,
-          address: data.address,
-          notes: data.notes,
-          createdAt: now,
-          updatedAt: now
-        };
-        await storage.updateDatabase((db) => {
-          db.customers.push(customer);
-        });
-        res.status(201).json({ customer });
-      } catch (error) {
-        next(error);
-      }
-    }
-  );
-  router.put(
-    "/:id",
-    async (req, res, next) => {
-      try {
-        const data = req.body;
-        const db = storage.getDatabase();
-        const index = db.customers.findIndex((c) => c.id === req.params.id);
-        if (index === -1) {
-          next(notFound(`Customer not found: ${req.params.id}`));
-          return;
-        }
-        const existing = db.customers[index];
-        if (!existing) {
-          next(notFound(`Customer not found: ${req.params.id}`));
-          return;
-        }
-        const updated = {
-          ...existing,
-          ...data,
-          address: data.address ? { ...existing.address, ...data.address } : existing.address,
-          updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-        };
-        await storage.updateDatabase((db2) => {
-          db2.customers[index] = updated;
-        });
-        res.json({ customer: updated });
-      } catch (error) {
-        next(error);
-      }
-    }
-  );
-  router.delete(
-    "/:id",
-    async (req, res, next) => {
-      try {
-        const db = storage.getDatabase();
-        const index = db.customers.findIndex((c) => c.id === req.params.id);
-        if (index === -1) {
-          next(notFound(`Customer not found: ${req.params.id}`));
-          return;
-        }
-        await storage.updateDatabase((db2) => {
-          db2.customers.splice(index, 1);
-        });
-        res.status(204).send();
-      } catch (error) {
-        next(error);
-      }
-    }
-  );
-  return router;
+function conflict(message) {
+  return new ApiError(409, message);
 }
 
-// src/routes/document.routes.ts
-var import_express2 = __toESM(require_express2(), 1);
-function createDocumentRoutes(storage) {
-  const router = (0, import_express2.Router)();
-  function toSummary(doc) {
-    return {
-      id: doc.id,
-      documentType: doc.documentType,
-      documentNumber: doc.documentNumber,
-      customerId: doc.customerId,
-      customerName: doc.customer.name,
-      total: doc.total,
-      status: doc.status,
-      dueDate: doc.dueDate,
-      createdAt: doc.createdAt
-    };
-  }
-  router.get(
-    "/",
-    async (req, res, next) => {
-      try {
-        const typeFilter = req.query.type;
-        const documents = await storage.listDocuments(typeFilter);
-        const summaries = documents.map(toSummary);
-        res.json({
-          documents: summaries,
-          total: summaries.length
-        });
-      } catch (error) {
-        next(error);
-      }
-    }
-  );
-  router.get(
-    "/offers",
-    async (_req, res, next) => {
-      try {
-        const documents = await storage.listDocuments("offer");
-        const summaries = documents.map(toSummary);
-        res.json({
-          documents: summaries,
-          total: summaries.length
-        });
-      } catch (error) {
-        next(error);
-      }
-    }
-  );
-  router.get(
-    "/invoices",
-    async (_req, res, next) => {
-      try {
-        const documents = await storage.listDocuments("invoice");
-        const summaries = documents.map(toSummary);
-        res.json({
-          documents: summaries,
-          total: summaries.length
-        });
-      } catch (error) {
-        next(error);
-      }
-    }
-  );
-  router.get(
-    "/:id",
-    async (req, res, next) => {
-      try {
-        let document2 = await storage.loadDocument("offer", req.params.id);
-        if (!document2) {
-          document2 = await storage.loadDocument("invoice", req.params.id);
-        }
-        if (!document2) {
-          next(notFound(`Document not found: ${req.params.id}`));
-          return;
-        }
-        res.json({ document: document2 });
-      } catch (error) {
-        next(error);
-      }
-    }
-  );
-  router.post(
-    "/",
-    async (req, res, next) => {
-      try {
-        const data = req.body;
-        if (data.items.length === 0) {
-          next(badRequest("At least one item is required"));
-          return;
-        }
-        const db = storage.getDatabase();
-        const customer = db.customers.find((c) => c.id === data.customerId);
-        if (!customer) {
-          next(notFound(`Customer not found: ${data.customerId}`));
-          return;
-        }
-        const settings = db.settings;
-        const isOffer = data.documentType === "offer";
-        const prefix = isOffer ? settings.offerPrefix : settings.invoicePrefix;
-        const nextNumber = isOffer ? settings.nextOfferNumber : settings.nextInvoiceNumber;
-        const year = (/* @__PURE__ */ new Date()).getFullYear();
-        const documentNumber = `${prefix}-${year}-${String(nextNumber).padStart(4, "0")}`;
-        const items = data.items.map((item) => ({
-          id: v4_default(),
-          description: item.description,
-          quantity: item.quantity,
-          unitPrice: item.unitPrice,
-          total: item.quantity * item.unitPrice
-        }));
-        const subtotal = items.reduce((sum, item) => sum + item.total, 0);
-        const taxRate = data.taxRate ?? settings.defaultTaxRate;
-        const taxAmount = Math.round(subtotal * (taxRate / 100));
-        const total = subtotal + taxAmount;
-        const paymentTermDays = data.paymentTermDays ?? settings.defaultPaymentTermDays;
-        const now = /* @__PURE__ */ new Date();
-        const dueDate = new Date(now.getTime() + paymentTermDays * 24 * 60 * 60 * 1e3);
-        const defaultTitle = isOffer ? settings.labels.offerTitle : settings.labels.invoiceTitle;
-        const initialStatus = "draft";
-        const statusHistory = [
-          {
-            timestamp: now.toISOString(),
-            fromStatus: null,
-            toStatus: initialStatus
-          }
-        ];
-        const document2 = {
-          id: v4_default(),
-          documentType: data.documentType,
-          documentTitle: data.documentTitle ?? defaultTitle,
-          documentNumber,
-          customerId: data.customerId,
-          customer: {
-            name: customer.name,
-            company: customer.company,
-            street: customer.address?.street ?? "",
-            postalCode: customer.address?.postalCode ?? "",
-            city: customer.address?.city ?? "",
-            country: customer.address?.country ?? ""
-          },
-          items,
-          subtotal,
-          taxRate,
-          taxAmount,
-          total,
-          paymentTermDays,
-          dueDate: dueDate.toISOString(),
-          introText: data.introText ?? settings.defaultIntroText,
-          notesText: data.notesText,
-          footerText: data.footerText ?? settings.defaultFooterText,
-          status: initialStatus,
-          statusHistory,
-          createdAt: now.toISOString(),
-          updatedAt: now.toISOString()
-        };
-        await storage.saveDocument(document2);
-        await storage.updateDatabase((db2) => {
-          if (isOffer) {
-            db2.settings.nextOfferNumber++;
-          } else {
-            db2.settings.nextInvoiceNumber++;
-          }
-          db2.settings.updatedAt = now.toISOString();
-        });
-        res.status(201).json({ document: document2 });
-      } catch (error) {
-        next(error);
-      }
-    }
-  );
-  router.put(
-    "/:id",
-    async (req, res, next) => {
-      try {
-        const data = req.body;
-        let document2 = await storage.loadDocument("offer", req.params.id);
-        if (!document2) {
-          document2 = await storage.loadDocument("invoice", req.params.id);
-        }
-        if (!document2) {
-          next(notFound(`Document not found: ${req.params.id}`));
-          return;
-        }
-        const now = (/* @__PURE__ */ new Date()).toISOString();
-        const statusHistory = [...document2.statusHistory];
-        if (data.status && data.status !== document2.status) {
-          statusHistory.push({
-            timestamp: now,
-            fromStatus: document2.status,
-            toStatus: data.status,
-            note: data.statusNote
-          });
-        }
-        let items = document2.items;
-        let subtotal = document2.subtotal;
-        let taxAmount = document2.taxAmount;
-        let total = document2.total;
-        if (data.items) {
-          items = data.items.map((item) => ({
-            id: v4_default(),
-            description: item.description,
-            quantity: item.quantity,
-            unitPrice: item.unitPrice,
-            total: item.quantity * item.unitPrice
-          }));
-          subtotal = items.reduce((sum, item) => sum + item.total, 0);
-          const taxRate = data.taxRate ?? document2.taxRate;
-          taxAmount = Math.round(subtotal * (taxRate / 100));
-          total = subtotal + taxAmount;
-        }
-        let dueDate = document2.dueDate;
-        if (data.paymentTermDays && data.paymentTermDays !== document2.paymentTermDays) {
-          const createdAt = new Date(document2.createdAt);
-          dueDate = new Date(
-            createdAt.getTime() + data.paymentTermDays * 24 * 60 * 60 * 1e3
-          ).toISOString();
-        }
-        const updated = {
-          ...document2,
-          documentTitle: data.documentTitle ?? document2.documentTitle,
-          items,
-          subtotal,
-          taxRate: data.taxRate ?? document2.taxRate,
-          taxAmount,
-          total,
-          paymentTermDays: data.paymentTermDays ?? document2.paymentTermDays,
-          dueDate,
-          introText: data.introText ?? document2.introText,
-          notesText: data.notesText ?? document2.notesText,
-          footerText: data.footerText ?? document2.footerText,
-          status: data.status ?? document2.status,
-          statusHistory,
-          updatedAt: now
-        };
-        if (data.customerId && data.customerId !== document2.customerId) {
-          const db = storage.getDatabase();
-          const customer = db.customers.find((c) => c.id === data.customerId);
-          if (!customer) {
-            next(notFound(`Customer not found: ${data.customerId}`));
-            return;
-          }
-          updated.customerId = data.customerId;
-          updated.customer = {
-            name: customer.name,
-            company: customer.company,
-            street: customer.address?.street ?? "",
-            postalCode: customer.address?.postalCode ?? "",
-            city: customer.address?.city ?? "",
-            country: customer.address?.country ?? ""
-          };
-        }
-        await storage.saveDocument(updated);
-        res.json({ document: updated });
-      } catch (error) {
-        next(error);
-      }
-    }
-  );
-  router.delete(
-    "/:id",
-    async (req, res, next) => {
-      try {
-        let document2 = await storage.loadDocument("offer", req.params.id);
-        if (!document2) {
-          document2 = await storage.loadDocument("invoice", req.params.id);
-        }
-        if (!document2) {
-          next(notFound(`Document not found: ${req.params.id}`));
-          return;
-        }
-        await storage.deleteDocument(document2);
-        res.status(204).send();
-      } catch (error) {
-        next(error);
-      }
-    }
-  );
-  router.post(
-    "/convert-to-invoice",
-    async (req, res, next) => {
-      try {
-        const { offerId, paymentTermDays } = req.body;
-        if (!offerId) {
-          next(badRequest("offerId is required"));
-          return;
-        }
-        const offer = await storage.loadDocument("offer", offerId);
-        if (!offer) {
-          next(notFound(`Offer not found: ${offerId}`));
-          return;
-        }
-        if (offer.documentType !== "offer") {
-          next(badRequest("Document is not an offer"));
-          return;
-        }
-        const db = storage.getDatabase();
-        const settings = db.settings;
-        const now = /* @__PURE__ */ new Date();
-        const invoiceNumber = `${settings.invoicePrefix}-${now.getFullYear()}-${String(settings.nextInvoiceNumber).padStart(4, "0")}`;
-        const terms = paymentTermDays ?? offer.paymentTermDays;
-        const dueDate = new Date(now.getTime() + terms * 24 * 60 * 60 * 1e3);
-        const invoice = {
-          ...offer,
-          id: v4_default(),
-          documentType: "invoice",
-          documentTitle: settings.labels.invoiceTitle,
-          documentNumber: invoiceNumber,
-          paymentTermDays: terms,
-          dueDate: dueDate.toISOString(),
-          status: "draft",
-          statusHistory: [
-            {
-              timestamp: now.toISOString(),
-              fromStatus: null,
-              toStatus: "draft",
-              note: `Converted from offer ${offer.documentNumber}`
-            }
-          ],
-          createdAt: now.toISOString(),
-          updatedAt: now.toISOString(),
-          convertedFromOfferId: offer.id
-        };
-        await storage.saveDocument(invoice);
-        const updatedOffer = {
-          ...offer,
-          status: "accepted",
-          statusHistory: [
-            ...offer.statusHistory,
-            {
-              timestamp: now.toISOString(),
-              fromStatus: offer.status,
-              toStatus: "accepted",
-              note: `Converted to invoice ${invoiceNumber}`
-            }
-          ],
-          updatedAt: now.toISOString(),
-          convertedToInvoiceId: invoice.id
-        };
-        await storage.saveDocument(updatedOffer);
-        await storage.updateDatabase((db2) => {
-          db2.settings.nextInvoiceNumber++;
-          db2.settings.updatedAt = now.toISOString();
-        });
-        res.status(201).json({ document: invoice });
-      } catch (error) {
-        next(error);
-      }
-    }
-  );
-  return router;
-}
-
-// src/routes/business.routes.ts
-var import_express3 = __toESM(require_express2(), 1);
-function createBusinessRoutes(storage) {
-  const router = (0, import_express3.Router)();
-  router.get(
-    "/",
-    (_req, res) => {
-      const db = storage.getDatabase();
-      res.json({ business: db.business });
-    }
-  );
-  router.put(
-    "/",
-    async (req, res, next) => {
-      try {
-        const data = req.body;
-        const db = storage.getDatabase();
-        const now = (/* @__PURE__ */ new Date()).toISOString();
-        let business;
-        if (db.business) {
-          const existingBankDetails = db.business.bankDetails;
-          business = {
-            ...db.business,
-            ...data,
-            address: data.address ? { ...db.business.address, ...data.address } : db.business.address,
-            bankDetails: data.bankDetails && existingBankDetails ? {
-              bankName: data.bankDetails.bankName ?? existingBankDetails.bankName,
-              accountHolder: data.bankDetails.accountHolder ?? existingBankDetails.accountHolder,
-              iban: data.bankDetails.iban ?? existingBankDetails.iban,
-              bic: data.bankDetails.bic ?? existingBankDetails.bic
-            } : existingBankDetails,
-            updatedAt: now
-          };
-        } else {
-          business = {
-            name: data.name ?? "",
-            address: data.address ? {
-              street: data.address.street ?? "",
-              city: data.address.city ?? "",
-              state: data.address.state ?? "",
-              postalCode: data.address.postalCode ?? "",
-              country: data.address.country ?? ""
-            } : { street: "", city: "", state: "", postalCode: "", country: "" },
-            phone: data.phone ?? "",
-            email: data.email ?? "",
-            website: data.website,
-            taxId: data.taxId,
-            chamberOfCommerce: data.chamberOfCommerce,
-            logo: data.logo,
-            bankDetails: data.bankDetails ? {
-              bankName: data.bankDetails.bankName ?? "",
-              accountHolder: data.bankDetails.accountHolder ?? "",
-              iban: data.bankDetails.iban ?? "",
-              bic: data.bankDetails.bic
-            } : void 0,
-            updatedAt: now
-          };
-        }
-        await storage.updateDatabase((db2) => {
-          db2.business = business;
-        });
-        res.json({ business });
-      } catch (error) {
-        next(error);
-      }
-    }
-  );
-  return router;
-}
-
-// src/routes/settings.routes.ts
-var import_express4 = __toESM(require_express2(), 1);
+// ../shared/src/dto/document.dto.ts
+var OFFER_STATUSES = ["draft", "sent", "accepted", "cancelled"];
+var INVOICE_STATUSES = ["draft", "sent", "paid", "overdue", "cancelled"];
 
 // ../shared/src/dto/settings.dto.ts
 var DEFAULT_LABELS = {
@@ -24770,42 +24275,64 @@ var DEFAULT_LABELS = {
   questionsTextOffer: "If you have questions about this quote, please contact us at {email} or {phone}.",
   questionsTextInvoice: "If you have questions about this invoice, please contact us at {email} or {phone}."
 };
+var DEFAULT_DOCUMENT_NUMBER_FORMAT = "{PREFIX}-{YEAR}-{NUMBER:4}";
 var DEFAULT_SETTINGS = {
   currency: "EUR",
   currencySymbol: "\u20AC",
   defaultTaxRate: 21,
   defaultPaymentTermDays: 14,
+  // Offer numbering
   offerPrefix: "OFF",
+  offerNumberFormat: DEFAULT_DOCUMENT_NUMBER_FORMAT,
   nextOfferNumber: 1,
+  offerCountersByYear: {},
+  // Invoice numbering
   invoicePrefix: "INV",
+  invoiceNumberFormat: DEFAULT_DOCUMENT_NUMBER_FORMAT,
   nextInvoiceNumber: 1,
+  invoiceCountersByYear: {},
+  // Default texts
   defaultIntroText: void 0,
   defaultNotesText: void 0,
   defaultFooterText: void 0,
   labels: DEFAULT_LABELS,
+  // UI preferences
   theme: "system",
   language: "en-US",
   dateFormat: "DD-MM-YYYY",
-  fiscalYearStartMonth: 1
+  fiscalYearStartMonth: 1,
   // January - default for Netherlands
+  // Backup & Vault settings
+  backupEnabled: true,
+  useCustomBackupPath: false,
+  vaultMirrorEnabled: false,
+  vaultEncryptionEnabled: false
 };
 
 // ../shared/src/dto/database.dto.ts
-var CURRENT_DATABASE_VERSION = "1.0.0";
-var CURRENT_DOCUMENT_VERSION = "1.0.0";
+var CURRENT_DATABASE_VERSION = "1.2.0";
+var CURRENT_DOCUMENT_VERSION = "1.1.0";
 var EMPTY_DATABASE = {
   version: CURRENT_DATABASE_VERSION,
   customers: [],
+  products: [],
   business: null,
   settings: {
     currency: "EUR",
     currencySymbol: "\u20AC",
     defaultTaxRate: 21,
     defaultPaymentTermDays: 14,
+    // Offer numbering
     offerPrefix: "OFF",
+    offerNumberFormat: "{PREFIX}-{YEAR}-{NUMBER:4}",
     nextOfferNumber: 1,
+    offerCountersByYear: {},
+    // Invoice numbering
     invoicePrefix: "INV",
+    invoiceNumberFormat: "{PREFIX}-{YEAR}-{NUMBER:4}",
     nextInvoiceNumber: 1,
+    invoiceCountersByYear: {},
+    // Default texts
     defaultIntroText: void 0,
     defaultFooterText: void 0,
     labels: {
@@ -24854,6 +24381,21 @@ var EMPTY_DATABASE = {
     updatedAt: (/* @__PURE__ */ new Date()).toISOString()
   }
 };
+function createEmptyDatabase() {
+  return {
+    version: CURRENT_DATABASE_VERSION,
+    customers: [],
+    products: [],
+    business: null,
+    settings: {
+      ...DEFAULT_SETTINGS,
+      offerCountersByYear: {},
+      invoiceCountersByYear: {},
+      labels: { ...DEFAULT_LABELS },
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    }
+  };
+}
 function createDocumentFile(document2) {
   return {
     version: CURRENT_DOCUMENT_VERSION,
@@ -24861,671 +24403,18 @@ function createDocumentFile(document2) {
   };
 }
 
-// src/routes/settings.routes.ts
-function createSettingsRoutes(storage) {
-  const router = (0, import_express4.Router)();
-  router.get("/", (_req, res) => {
-    const db = storage.getDatabase();
-    const settings = {
-      ...DEFAULT_SETTINGS,
-      ...db.settings,
-      storagePath: storage.getStoragePath(),
-      // Return actual storage path
-      updatedAt: db.settings.updatedAt
-    };
-    res.json({ settings });
-  });
-  router.put(
-    "/",
-    async (req, res, next) => {
-      try {
-        const data = req.body;
-        const db = storage.getDatabase();
-        const now = (/* @__PURE__ */ new Date()).toISOString();
-        await storage.updateDatabase((db2) => {
-          if (data.currency !== void 0) db2.settings.currency = data.currency;
-          if (data.currencySymbol !== void 0) db2.settings.currencySymbol = data.currencySymbol;
-          if (data.defaultTaxRate !== void 0) db2.settings.defaultTaxRate = data.defaultTaxRate;
-          if (data.defaultPaymentTermDays !== void 0) {
-            db2.settings.defaultPaymentTermDays = data.defaultPaymentTermDays;
-          }
-          if (data.offerPrefix !== void 0) db2.settings.offerPrefix = data.offerPrefix;
-          if (data.invoicePrefix !== void 0) db2.settings.invoicePrefix = data.invoicePrefix;
-          if (data.defaultIntroText !== void 0) {
-            db2.settings.defaultIntroText = data.defaultIntroText;
-          }
-          if (data.defaultNotesText !== void 0) {
-            db2.settings.defaultNotesText = data.defaultNotesText;
-          }
-          if (data.defaultFooterText !== void 0) {
-            db2.settings.defaultFooterText = data.defaultFooterText;
-          }
-          if (data.theme !== void 0) db2.settings.theme = data.theme;
-          if (data.language !== void 0) db2.settings.language = data.language;
-          if (data.dateFormat !== void 0) db2.settings.dateFormat = data.dateFormat;
-          if (data.fiscalYearStartMonth !== void 0) {
-            db2.settings.fiscalYearStartMonth = data.fiscalYearStartMonth;
-          }
-          if (data.labels) {
-            db2.settings.labels = {
-              ...db2.settings.labels,
-              ...data.labels
-            };
-          }
-          db2.settings.updatedAt = now;
-        });
-        const settings = {
-          ...DEFAULT_SETTINGS,
-          ...db.settings,
-          storagePath: "",
-          updatedAt: db.settings.updatedAt
-        };
-        res.json({ settings });
-      } catch (error) {
-        next(error);
-      }
-    }
-  );
-  router.post(
-    "/storage-path",
-    async (req, res, next) => {
-      try {
-        const { newPath, deleteOld = false } = req.body;
-        if (!newPath || typeof newPath !== "string") {
-          res.status(400).json({
-            success: false,
-            storagePath: storage.getStoragePath(),
-            message: "Invalid path provided"
-          });
-          return;
-        }
-        const finalPath = await storage.migrateToNewPath(newPath, deleteOld);
-        res.json({
-          success: true,
-          storagePath: finalPath,
-          message: deleteOld ? "Data moved to new location" : "Data copied to new location (original files kept)"
-        });
-      } catch (error) {
-        next(error);
-      }
-    }
-  );
-  router.post(
-    "/reset",
-    async (req, res, next) => {
-      try {
-        const { confirmationText } = req.body;
-        if (confirmationText !== "I want to reset") {
-          res.status(400).json({
-            success: false,
-            message: 'Invalid confirmation text. Please type "I want to reset" exactly.'
-          });
-          return;
-        }
-        await storage.resetAllData();
-        res.json({
-          success: true,
-          message: "All data has been reset successfully."
-        });
-      } catch (error) {
-        next(error);
-      }
-    }
-  );
-  return router;
+// ../shared/src/utils/currency.ts
+function roundCurrency(amount) {
+  if (!Number.isFinite(amount)) return 0;
+  const sign = amount < 0 ? -1 : 1;
+  const rounded = Number(`${Math.round(Number(`${Math.abs(amount)}e2`))}e-2`);
+  return Object.is(sign * rounded, -0) ? 0 : sign * rounded;
 }
-
-// src/routes/financial.routes.ts
-var import_express5 = __toESM(require_express2(), 1);
-var MONTH_NAMES_EN = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December"
-];
-function getQuarterFromMonth(month, fiscalYearStart) {
-  const fiscalMonth = (month - fiscalYearStart + 12) % 12;
-  if (fiscalMonth < 3) return "Q1";
-  if (fiscalMonth < 6) return "Q2";
-  if (fiscalMonth < 9) return "Q3";
-  return "Q4";
+function calculateTax(subtotal, taxRate) {
+  const taxAmount = roundCurrency(subtotal * (taxRate / 100));
+  const total = roundCurrency(subtotal + taxAmount);
+  return { taxAmount, total };
 }
-function getCurrentQuarter(fiscalYearStart) {
-  const now = /* @__PURE__ */ new Date();
-  return getQuarterFromMonth(now.getMonth() + 1, fiscalYearStart);
-}
-function resolveDateRange(preset, year, startDateStr, endDateStr) {
-  const now = /* @__PURE__ */ new Date();
-  const currentYear = now.getFullYear();
-  switch (preset) {
-    case "Q1":
-      return {
-        startDate: new Date(year, 0, 1),
-        endDate: new Date(year, 2, 31),
-        label: `Q1 ${year}`
-      };
-    case "Q2":
-      return {
-        startDate: new Date(year, 3, 1),
-        endDate: new Date(year, 5, 30),
-        label: `Q2 ${year}`
-      };
-    case "Q3":
-      return {
-        startDate: new Date(year, 6, 1),
-        endDate: new Date(year, 8, 30),
-        label: `Q3 ${year}`
-      };
-    case "Q4":
-      return {
-        startDate: new Date(year, 9, 1),
-        endDate: new Date(year, 11, 31),
-        label: `Q4 ${year}`
-      };
-    case "thisYear":
-      return {
-        startDate: new Date(currentYear, 0, 1),
-        endDate: new Date(currentYear, 11, 31),
-        label: `${currentYear}`
-      };
-    case "yearToDate":
-      return {
-        startDate: new Date(currentYear, 0, 1),
-        endDate: now,
-        label: `YTD ${currentYear}`
-      };
-    case "allTime":
-      return {
-        startDate: new Date(2e3, 0, 1),
-        // Placeholder - refined later
-        endDate: now,
-        // At most until today
-        label: "All Time"
-      };
-    case "custom":
-      if (startDateStr && endDateStr) {
-        return {
-          startDate: new Date(startDateStr),
-          endDate: new Date(endDateStr),
-          label: "Custom Range"
-        };
-      }
-      break;
-    default:
-      break;
-  }
-  const currentQuarter = getCurrentQuarter(1);
-  const qIndex = parseInt(currentQuarter.charAt(1)) - 1;
-  return {
-    startDate: new Date(currentYear, qIndex * 3, 1),
-    endDate: new Date(currentYear, qIndex * 3 + 3, 0),
-    label: `${currentQuarter} ${currentYear}`
-  };
-}
-function createFinancialRoutes(storage) {
-  const router = (0, import_express5.Router)();
-  router.get(
-    "/overview",
-    async (req, res, next) => {
-      try {
-        const db = storage.getDatabase();
-        const fiscalYearStartMonth = db.settings.fiscalYearStartMonth ?? DEFAULT_SETTINGS.fiscalYearStartMonth;
-        const year = req.query.year ? parseInt(req.query.year) : (/* @__PURE__ */ new Date()).getFullYear();
-        const preset = req.query.preset;
-        let dateRange;
-        if (preset) {
-          dateRange = resolveDateRange(preset, year, req.query.startDate, req.query.endDate);
-        } else if (req.query.quarter) {
-          dateRange = resolveDateRange(req.query.quarter, year);
-        } else {
-          dateRange = resolveDateRange(getCurrentQuarter(fiscalYearStartMonth), year);
-        }
-        const allInvoices = await storage.listDocuments("invoice");
-        if (preset === "allTime" && allInvoices.length > 0) {
-          const invoiceDates = allInvoices.map((inv) => new Date(inv.createdAt).getTime());
-          const minDate = new Date(Math.min(...invoiceDates));
-          const maxDate = new Date(Math.max(...invoiceDates));
-          dateRange.startDate = new Date(minDate.getFullYear(), minDate.getMonth(), 1);
-          const now = /* @__PURE__ */ new Date();
-          const latestEndDate = new Date(maxDate.getFullYear(), maxDate.getMonth() + 1, 0);
-          const currentEndDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-          dateRange.endDate = latestEndDate > currentEndDate ? latestEndDate : currentEndDate;
-        }
-        const filteredInvoices = allInvoices.filter((inv) => {
-          const invDate = new Date(inv.createdAt);
-          return invDate >= dateRange.startDate && invDate <= dateRange.endDate;
-        });
-        const yearInvoices = allInvoices.filter((inv) => {
-          const invDate = new Date(inv.createdAt);
-          return invDate.getFullYear() === year;
-        });
-        const quarterSummary = calculatePeriodSummary(
-          filteredInvoices,
-          dateRange.startDate,
-          dateRange.endDate,
-          dateRange.label
-        );
-        const monthlyRevenue = calculateMonthlyRevenue(yearInvoices, year);
-        const ytdStats = calculateYTDStats(yearInvoices);
-        const aging = calculateAging(allInvoices);
-        const statusBreakdown = calculateStatusBreakdown(filteredInvoices);
-        const periodDuration = dateRange.endDate.getTime() - dateRange.startDate.getTime();
-        const prevPeriodEnd = new Date(dateRange.startDate.getTime() - 1);
-        const prevPeriodStart = new Date(prevPeriodEnd.getTime() - periodDuration);
-        const prevPeriodInvoices = allInvoices.filter((inv) => {
-          const invDate = new Date(inv.createdAt);
-          return invDate >= prevPeriodStart && invDate <= prevPeriodEnd;
-        });
-        const previousYearComparison = calculatePreviousYearComparisonFromPeriod(
-          quarterSummary,
-          prevPeriodInvoices
-        );
-        const { granularity, data: timeSeriesRevenue } = calculateTimeSeriesRevenue(
-          filteredInvoices,
-          dateRange.startDate,
-          dateRange.endDate
-        );
-        const overview = {
-          quarterSummary,
-          monthlyRevenue,
-          timeSeriesRevenue,
-          timeSeriesGranularity: granularity,
-          ytdRevenue: ytdStats.revenue,
-          ytdVat: ytdStats.vat,
-          ytdInvoiceCount: ytdStats.count,
-          aging,
-          statusBreakdown,
-          previousYearComparison,
-          fiscalYearStartMonth
-        };
-        res.json({ overview });
-      } catch (error) {
-        next(error);
-      }
-    }
-  );
-  return router;
-}
-function calculatePeriodSummary(invoices, startDate, endDate, label) {
-  let totalRevenue = 0;
-  let totalVat = 0;
-  let paidAmount = 0;
-  let outstandingAmount = 0;
-  let overdueAmount = 0;
-  const vatByRate = /* @__PURE__ */ new Map();
-  const now = /* @__PURE__ */ new Date();
-  for (const inv of invoices) {
-    if (inv.status === "paid") {
-      totalRevenue += inv.subtotal;
-      totalVat += inv.taxAmount;
-      paidAmount += inv.total;
-      const rate = inv.taxRate;
-      const existing = vatByRate.get(rate) ?? { revenue: 0, vat: 0 };
-      existing.revenue += inv.subtotal;
-      existing.vat += inv.taxAmount;
-      vatByRate.set(rate, existing);
-    } else if (inv.status !== "cancelled" && inv.status !== "draft") {
-      outstandingAmount += inv.total;
-      const dueDate = new Date(inv.dueDate);
-      if (dueDate < now) {
-        overdueAmount += inv.total;
-      }
-    }
-  }
-  const vatBreakdown = Array.from(vatByRate.entries()).map(([rate, data]) => ({
-    rate,
-    revenue: data.revenue,
-    vatAmount: data.vat
-  })).sort((a, b) => b.rate - a.rate);
-  const quarter = label.match(/Q[1-4]/)?.[0] ?? "Q1";
-  const year = startDate.getFullYear();
-  return {
-    quarter,
-    year,
-    startDate: startDate.toISOString(),
-    endDate: endDate.toISOString(),
-    totalRevenue,
-    totalVat,
-    vatBreakdown,
-    invoiceCount: invoices.length,
-    paidAmount,
-    outstandingAmount,
-    overdueAmount
-  };
-}
-function calculatePreviousYearComparisonFromPeriod(currentPeriod, previousPeriodInvoices) {
-  let prevRevenue = 0;
-  for (const inv of previousPeriodInvoices) {
-    if (inv.status === "paid") {
-      prevRevenue += inv.subtotal;
-    }
-  }
-  if (prevRevenue === 0) {
-    return void 0;
-  }
-  const percentageChange = (currentPeriod.totalRevenue - prevRevenue) / prevRevenue * 100;
-  return {
-    revenue: prevRevenue,
-    percentageChange
-  };
-}
-function calculateMonthlyRevenue(invoices, year) {
-  const monthlyData = [];
-  for (let month = 1; month <= 12; month++) {
-    const monthInvoices = invoices.filter((inv) => {
-      const invDate = new Date(inv.createdAt);
-      return invDate.getMonth() + 1 === month && invDate.getFullYear() === year;
-    });
-    let revenue = 0;
-    let vatAmount = 0;
-    let paidAmount = 0;
-    let outstandingAmount = 0;
-    for (const inv of monthInvoices) {
-      if (inv.status === "paid") {
-        revenue += inv.subtotal;
-        vatAmount += inv.taxAmount;
-        paidAmount += inv.total;
-      } else if (inv.status !== "cancelled" && inv.status !== "draft") {
-        outstandingAmount += inv.total;
-      }
-    }
-    monthlyData.push({
-      month,
-      year,
-      monthName: MONTH_NAMES_EN[month - 1] ?? `Month ${String(month)}`,
-      revenue,
-      vatAmount,
-      invoiceCount: monthInvoices.length,
-      paidAmount,
-      outstandingAmount
-    });
-  }
-  return monthlyData;
-}
-function determineGranularity(startDate, endDate) {
-  const diffMs = endDate.getTime() - startDate.getTime();
-  const diffDays = diffMs / (1e3 * 60 * 60 * 24);
-  const diffWeeks = diffDays / 7;
-  const diffMonths = diffDays / 30;
-  if (diffWeeks < 4) {
-    return "day";
-  } else if (diffMonths < 4) {
-    return "week";
-  } else {
-    return "month";
-  }
-}
-function calculateTimeSeriesRevenue(invoices, startDate, endDate) {
-  const granularity = determineGranularity(startDate, endDate);
-  const data = [];
-  const periods = [];
-  let current = new Date(startDate);
-  if (granularity === "day") {
-    while (current <= endDate) {
-      const periodStart = new Date(current);
-      const periodEnd = new Date(current);
-      periodEnd.setHours(23, 59, 59, 999);
-      const label = periodStart.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-      periods.push({ start: periodStart, end: periodEnd, label });
-      current.setDate(current.getDate() + 1);
-    }
-  } else if (granularity === "week") {
-    const dayOfWeek = current.getDay();
-    current.setDate(current.getDate() - dayOfWeek);
-    let weekNum = 1;
-    while (current <= endDate) {
-      const periodStart = new Date(current);
-      const periodEnd = new Date(current);
-      periodEnd.setDate(periodEnd.getDate() + 6);
-      periodEnd.setHours(23, 59, 59, 999);
-      const label = `Week ${weekNum}`;
-      periods.push({ start: periodStart, end: periodEnd, label });
-      current.setDate(current.getDate() + 7);
-      weekNum++;
-    }
-  } else {
-    current = new Date(startDate.getFullYear(), startDate.getMonth(), 1);
-    while (current <= endDate) {
-      const periodStart = new Date(current);
-      const periodEnd = new Date(current.getFullYear(), current.getMonth() + 1, 0);
-      periodEnd.setHours(23, 59, 59, 999);
-      const label = periodStart.toLocaleDateString("en-US", { month: "short" });
-      periods.push({ start: periodStart, end: periodEnd, label });
-      current.setMonth(current.getMonth() + 1);
-    }
-  }
-  for (const period of periods) {
-    const periodInvoices = invoices.filter((inv) => {
-      const invDate = new Date(inv.createdAt);
-      return invDate >= period.start && invDate <= period.end;
-    });
-    let revenue = 0;
-    let vatAmount = 0;
-    let paidAmount = 0;
-    let outstandingAmount = 0;
-    for (const inv of periodInvoices) {
-      if (inv.status === "paid") {
-        revenue += inv.subtotal;
-        vatAmount += inv.taxAmount;
-        paidAmount += inv.total;
-      } else if (inv.status !== "cancelled" && inv.status !== "draft") {
-        outstandingAmount += inv.total;
-      }
-    }
-    data.push({
-      label: period.label,
-      startDate: period.start.toISOString(),
-      endDate: period.end.toISOString(),
-      revenue,
-      vatAmount,
-      invoiceCount: periodInvoices.length,
-      paidAmount,
-      outstandingAmount
-    });
-  }
-  return { granularity, data };
-}
-function calculateYTDStats(invoices) {
-  let revenue = 0;
-  let vat = 0;
-  let count = 0;
-  for (const inv of invoices) {
-    if (inv.status === "paid") {
-      revenue += inv.subtotal;
-      vat += inv.taxAmount;
-      count++;
-    }
-  }
-  return { revenue, vat, count };
-}
-function calculateAging(invoices) {
-  const now = /* @__PURE__ */ new Date();
-  const buckets = [
-    { label: "0-30 days", count: 0, amount: 0, invoiceIds: [] },
-    { label: "31-60 days", count: 0, amount: 0, invoiceIds: [] },
-    { label: "61-90 days", count: 0, amount: 0, invoiceIds: [] },
-    { label: "90+ days", count: 0, amount: 0, invoiceIds: [] }
-  ];
-  const unpaidInvoices = invoices.filter(
-    (inv) => inv.status !== "paid" && inv.status !== "cancelled" && inv.status !== "draft"
-  );
-  for (const inv of unpaidInvoices) {
-    const dueDate = new Date(inv.dueDate);
-    const daysOverdue = Math.floor((now.getTime() - dueDate.getTime()) / (1e3 * 60 * 60 * 24));
-    let bucketIndex;
-    if (daysOverdue <= 30) {
-      bucketIndex = 0;
-    } else if (daysOverdue <= 60) {
-      bucketIndex = 1;
-    } else if (daysOverdue <= 90) {
-      bucketIndex = 2;
-    } else {
-      bucketIndex = 3;
-    }
-    const bucket = buckets[bucketIndex];
-    if (bucket) {
-      bucket.count++;
-      bucket.amount += inv.total;
-      bucket.invoiceIds.push(inv.id);
-    }
-  }
-  return buckets;
-}
-function calculateStatusBreakdown(invoices) {
-  const statusMap = /* @__PURE__ */ new Map();
-  for (const inv of invoices) {
-    const existing = statusMap.get(inv.status) ?? { count: 0, amount: 0 };
-    existing.count++;
-    existing.amount += inv.total;
-    statusMap.set(inv.status, existing);
-  }
-  return Array.from(statusMap.entries()).map(([status, data]) => ({
-    status,
-    count: data.count,
-    amount: data.amount
-  }));
-}
-
-// src/routes/dashboard.routes.ts
-var import_express6 = __toESM(require_express2(), 1);
-function createDashboardRoutes(storage) {
-  const router = (0, import_express6.Router)();
-  router.get(
-    "/",
-    async (_req, res, next) => {
-      try {
-        const db = storage.getDatabase();
-        const allInvoices = await storage.listDocuments("invoice");
-        const allOffers = await storage.listDocuments("offer");
-        const now = /* @__PURE__ */ new Date();
-        const thisYear = now.getFullYear();
-        const thisMonth = now.getMonth();
-        const validInvoices = allInvoices.filter(
-          (inv) => inv.status !== "draft" && inv.status !== "cancelled"
-        );
-        const paidInvoices = allInvoices.filter((inv) => inv.status === "paid");
-        const totalEarningsAllTime = paidInvoices.reduce((sum, inv) => sum + inv.total, 0);
-        const totalEarningsThisYear = paidInvoices.filter((inv) => new Date(inv.createdAt).getFullYear() === thisYear).reduce((sum, inv) => sum + inv.total, 0);
-        const totalEarningsThisMonth = paidInvoices.filter((inv) => {
-          const d = new Date(inv.createdAt);
-          return d.getFullYear() === thisYear && d.getMonth() === thisMonth;
-        }).reduce((sum, inv) => sum + inv.total, 0);
-        const outstandingInvoices = allInvoices.filter(
-          (inv) => inv.status === "sent" || inv.status === "overdue"
-        );
-        const outstandingAmount = outstandingInvoices.reduce((sum, inv) => sum + inv.total, 0);
-        const overdueInvoicesList = allInvoices.filter((inv) => {
-          if (inv.status === "paid" || inv.status === "cancelled" || inv.status === "draft") {
-            return false;
-          }
-          return new Date(inv.dueDate) < now;
-        });
-        const overdueAmount = overdueInvoicesList.reduce((sum, inv) => sum + inv.total, 0);
-        const overdueInvoices = overdueInvoicesList.map((inv) => {
-          const dueDate = new Date(inv.dueDate);
-          const daysOverdue = Math.floor(
-            (now.getTime() - dueDate.getTime()) / (1e3 * 60 * 60 * 24)
-          );
-          return {
-            id: inv.id,
-            documentNumber: inv.documentNumber,
-            customerName: inv.customer.name,
-            total: inv.total,
-            dueDate: inv.dueDate,
-            daysOverdue
-          };
-        }).sort((a, b) => b.daysOverdue - a.daysOverdue).slice(0, 5);
-        const topPaidInvoices = paidInvoices.sort((a, b) => b.total - a.total).slice(0, 3).map((inv) => ({
-          id: inv.id,
-          documentNumber: inv.documentNumber,
-          customerName: inv.customer.name,
-          total: inv.total,
-          paidDate: findPaidDate(inv)
-        }));
-        const customerRevenue = /* @__PURE__ */ new Map();
-        for (const inv of paidInvoices) {
-          const existing = customerRevenue.get(inv.customerId);
-          if (existing) {
-            existing.total += inv.total;
-            existing.count += 1;
-          } else {
-            customerRevenue.set(inv.customerId, {
-              id: inv.customerId,
-              name: inv.customer.name,
-              company: inv.customer.company,
-              total: inv.total,
-              count: 1
-            });
-          }
-        }
-        const topCustomers = Array.from(customerRevenue.values()).sort((a, b) => b.total - a.total).slice(0, 3).map((c) => ({
-          id: c.id,
-          name: c.name,
-          company: c.company,
-          totalRevenue: c.total,
-          invoiceCount: c.count
-        }));
-        const averageInvoiceValue = validInvoices.length > 0 ? validInvoices.reduce((sum, inv) => sum + inv.total, 0) / validInvoices.length : 0;
-        const biggestInvoice = paidInvoices.sort((a, b) => b.total - a.total)[0];
-        const biggestInvoiceEver = biggestInvoice ? {
-          id: biggestInvoice.id,
-          documentNumber: biggestInvoice.documentNumber,
-          customerName: biggestInvoice.customer.name,
-          total: biggestInvoice.total,
-          paidDate: findPaidDate(biggestInvoice)
-        } : null;
-        const stats = {
-          totalEarningsAllTime,
-          totalEarningsThisYear,
-          totalEarningsThisMonth,
-          totalCustomers: db.customers.length,
-          totalInvoices: allInvoices.length,
-          totalOffers: allOffers.length,
-          outstandingAmount,
-          overdueAmount,
-          overdueCount: overdueInvoicesList.length,
-          overdueInvoices,
-          topPaidInvoices,
-          topCustomers,
-          averageInvoiceValue,
-          biggestInvoiceEver
-        };
-        res.json({ stats });
-      } catch (error) {
-        next(error);
-      }
-    }
-  );
-  return router;
-}
-function findPaidDate(invoice) {
-  const paidEntry = invoice.statusHistory?.find((entry) => entry.toStatus === "paid");
-  return paidEntry?.timestamp ?? invoice.updatedAt;
-}
-
-// src/routes/index.ts
-function createRoutes(storage) {
-  const router = (0, import_express7.Router)();
-  router.use("/customers", createCustomerRoutes(storage));
-  router.use("/documents", createDocumentRoutes(storage));
-  router.use("/business", createBusinessRoutes(storage));
-  router.use("/settings", createSettingsRoutes(storage));
-  router.use("/financial", createFinancialRoutes(storage));
-  router.use("/dashboard", createDashboardRoutes(storage));
-  return router;
-}
-
-// src/services/storage.service.ts
-var import_node_path4 = require("node:path");
-var import_promises2 = require("node:fs/promises");
 
 // ../../node_modules/atomically/dist/index.js
 var import_node_events = require("node:events");
@@ -25577,7 +24466,7 @@ var retryifyAsync = (fn, options) => {
           throw error;
         const delay = Math.round(interval * Math.random());
         if (delay > 0) {
-          const delayPromise = new Promise((resolve) => setTimeout(resolve, delay));
+          const delayPromise = new Promise((resolve4) => setTimeout(resolve4, delay));
           return delayPromise.then(() => attempt.apply(void 0, args));
         } else {
           return attempt.apply(void 0, args);
@@ -25751,14 +24640,14 @@ var Scheduler = {
     }
   },
   schedule: (id) => {
-    return new Promise((resolve) => {
+    return new Promise((resolve4) => {
       let queue = Queues[id];
       if (!queue)
         queue = Queues[id] = [];
-      queue.push(resolve);
+      queue.push(resolve4);
       if (queue.length > 1)
         return;
-      resolve(() => Scheduler.next(id));
+      resolve4(() => Scheduler.next(id));
     });
   }
 };
@@ -25998,13 +24887,14 @@ var StorageError = class extends Error {
   }
 };
 async function readJsonFile(filePath) {
-  if (!(0, import_node_fs3.existsSync)(filePath)) {
-    throw new StorageError(`File not found: ${filePath}`, "FILE_NOT_FOUND");
-  }
   let content;
   try {
     content = await (0, import_promises.readFile)(filePath, "utf-8");
   } catch (err) {
+    const code = err?.code;
+    if (code === "ENOENT") {
+      throw new StorageError(`File not found: ${filePath}`, "FILE_NOT_FOUND", err);
+    }
     throw new StorageError(`Failed to read file: ${filePath}`, "PERMISSION_ERROR", err);
   }
   try {
@@ -26061,43 +24951,3398 @@ async function listSubdirectories(dirPath) {
   return entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
 }
 
+// ../shared/dist/utils/document-number.js
+var TEMPLATE_VARIABLES2 = [
+  "PREFIX",
+  "YEAR",
+  "YY",
+  "MONTH",
+  "DAY",
+  "NUMBER",
+  "NUMBER_YEAR"
+];
+var TEMPLATE_REGEX = /\{(\w+)(?::(\d+))?\}/g;
+function formatDocumentNumber2(template, variables) {
+  return template.replace(TEMPLATE_REGEX, (match, key, padding) => {
+    const value = variables[key];
+    if (value === void 0)
+      return match;
+    const stringValue = String(value);
+    if (padding) {
+      return stringValue.padStart(parseInt(padding, 10), "0");
+    }
+    return stringValue;
+  });
+}
+function buildDocumentNumberVariables2(prefix, globalCounter, yearCounter, date = /* @__PURE__ */ new Date()) {
+  return {
+    PREFIX: prefix,
+    YEAR: date.getFullYear(),
+    YY: date.getFullYear() % 100,
+    MONTH: date.getMonth() + 1,
+    DAY: date.getDate(),
+    NUMBER: globalCounter,
+    NUMBER_YEAR: yearCounter
+  };
+}
+var ILLEGAL_FILENAME_CHARS = /[/\\<>:"|?*\x00-\x1f]/;
+function validateDocumentNumber(value) {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed !== value) {
+    return { valid: false, error: "Document number cannot be empty or have leading/trailing spaces" };
+  }
+  if (trimmed.length > 100) {
+    return { valid: false, error: "Document number cannot exceed 100 characters" };
+  }
+  if (trimmed.includes("..") || trimmed.startsWith(".") || trimmed.endsWith(".")) {
+    return { valid: false, error: 'Document number cannot contain ".." or start/end with "."' };
+  }
+  if (ILLEGAL_FILENAME_CHARS.test(trimmed)) {
+    return {
+      valid: false,
+      error: 'Document number contains invalid filename characters (/ \\ < > : " | ? *)'
+    };
+  }
+  return { valid: true };
+}
+function validateTemplate2(template) {
+  const errors = [];
+  const warnings = [];
+  const variables = [];
+  if (!template || template.trim() === "") {
+    errors.push("Template cannot be empty");
+    return { valid: false, errors, warnings, variables };
+  }
+  const withoutVars = template.replace(TEMPLATE_REGEX, "");
+  if (withoutVars.includes("..") || ILLEGAL_FILENAME_CHARS.test(withoutVars)) {
+    errors.push('Template contains invalid filename characters (/ \\ .. < > : " | ? *)');
+  }
+  const matches = [...template.matchAll(TEMPLATE_REGEX)];
+  if (matches.length === 0) {
+    errors.push("Template must contain at least one variable like {NUMBER} or {YEAR}");
+    return { valid: false, errors, warnings, variables };
+  }
+  for (const match of matches) {
+    const varName = match[1] ?? "";
+    const padding = match[2];
+    if (varName) {
+      variables.push(varName);
+      if (!TEMPLATE_VARIABLES2.includes(varName)) {
+        errors.push(`Unknown variable: {${varName}}. Valid variables: ${TEMPLATE_VARIABLES2.join(", ")}`);
+      }
+      if (padding !== void 0) {
+        const paddingNum = parseInt(padding, 10);
+        if (paddingNum < 1 || paddingNum > 10) {
+          errors.push(`Invalid padding for {${varName}:${padding}}. Padding must be between 1 and 10`);
+        }
+      }
+    }
+  }
+  const hasCounter = variables.includes("NUMBER") || variables.includes("NUMBER_YEAR");
+  if (!hasCounter) {
+    warnings.push("Template does not include {NUMBER} or {NUMBER_YEAR}. Document numbers may not be unique.");
+  }
+  return {
+    valid: errors.length === 0,
+    errors,
+    warnings,
+    variables
+  };
+}
+
+// src/utils/validation.ts
+function isFiniteNumber(value) {
+  return typeof value === "number" && Number.isFinite(value);
+}
+function assertPlainObject(value, label = "Request body") {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw badRequest(`${label} must be a JSON object`);
+  }
+  return value;
+}
+function assertNonEmptyString(value, field) {
+  if (typeof value !== "string" || value.trim().length === 0) {
+    throw badRequest(`${field} is required and must be a non-empty string`);
+  }
+  return value;
+}
+function assertOptionalString(value, field) {
+  if (value === void 0) return void 0;
+  if (typeof value !== "string") {
+    throw badRequest(`${field} must be a string`);
+  }
+  return value;
+}
+function assertSafeDocumentNumber(value) {
+  const result = validateDocumentNumber(value);
+  if (!result.valid) {
+    throw badRequest(result.error ?? "Invalid document number");
+  }
+}
+function assertValidDocumentType(value) {
+  if (value !== "offer" && value !== "invoice") {
+    throw badRequest('documentType must be "offer" or "invoice"');
+  }
+  return value;
+}
+function assertValidStatus(docType, status) {
+  if (typeof status !== "string") {
+    throw badRequest("status must be a string");
+  }
+  const allowed = docType === "offer" ? OFFER_STATUSES : INVOICE_STATUSES;
+  if (!allowed.includes(status)) {
+    throw badRequest(`Invalid status "${status}" for ${docType}`);
+  }
+  return status;
+}
+function assertDocumentItems(items) {
+  if (!Array.isArray(items) || items.length === 0) {
+    throw badRequest("At least one item is required");
+  }
+  return items.map((raw, idx) => {
+    const item = assertPlainObject(raw, `items[${idx}]`);
+    const description = assertNonEmptyString(item.description, `items[${idx}].description`);
+    if (!isFiniteNumber(item.quantity) || item.quantity <= 0) {
+      throw badRequest(`items[${idx}].quantity must be a positive finite number`);
+    }
+    if (!isFiniteNumber(item.unitPrice) || item.unitPrice < 0) {
+      throw badRequest(`items[${idx}].unitPrice must be a non-negative finite number`);
+    }
+    return {
+      description,
+      quantity: item.quantity,
+      unitPrice: item.unitPrice
+    };
+  });
+}
+function assertCustomerCreatePayload(body) {
+  const raw = assertPlainObject(body);
+  const name = assertNonEmptyString(raw.name, "name");
+  const email = assertNonEmptyString(raw.email, "email");
+  return {
+    name,
+    email,
+    phone: assertOptionalString(raw.phone, "phone") ?? "",
+    company: assertOptionalString(raw.company, "company"),
+    address: raw.address && typeof raw.address === "object" && !Array.isArray(raw.address) ? raw.address : void 0,
+    notes: assertOptionalString(raw.notes, "notes")
+  };
+}
+function assertCustomerUpdatePayload(body) {
+  const raw = assertPlainObject(body);
+  const result = {};
+  if (raw.name !== void 0) result.name = assertNonEmptyString(raw.name, "name");
+  if (raw.email !== void 0) result.email = assertNonEmptyString(raw.email, "email");
+  if (raw.phone !== void 0) result.phone = assertOptionalString(raw.phone, "phone") ?? "";
+  if (raw.company !== void 0) result.company = assertOptionalString(raw.company, "company");
+  if (raw.notes !== void 0) result.notes = assertOptionalString(raw.notes, "notes");
+  if (raw.address !== void 0) {
+    if (!raw.address || typeof raw.address !== "object" || Array.isArray(raw.address)) {
+      throw badRequest("address must be an object");
+    }
+    result.address = raw.address;
+  }
+  return result;
+}
+function assertProductCreatePayload(body) {
+  const raw = assertPlainObject(body);
+  const description = assertNonEmptyString(raw.description, "description");
+  if (!isFiniteNumber(raw.defaultPrice) || raw.defaultPrice < 0) {
+    throw badRequest("Default price is required and must be a non-negative number");
+  }
+  return {
+    description,
+    defaultPrice: raw.defaultPrice
+  };
+}
+function assertProductUpdatePayload(body) {
+  const raw = assertPlainObject(body);
+  const result = {};
+  if (raw.description !== void 0) {
+    result.description = assertNonEmptyString(raw.description, "description");
+  }
+  if (raw.defaultPrice !== void 0) {
+    if (!isFiniteNumber(raw.defaultPrice) || raw.defaultPrice < 0) {
+      throw badRequest("defaultPrice must be a non-negative number");
+    }
+    result.defaultPrice = raw.defaultPrice;
+  }
+  return result;
+}
+function assertSettingsPayload(body) {
+  const raw = assertPlainObject(body);
+  if (raw.defaultTaxRate !== void 0 && (!isFiniteNumber(raw.defaultTaxRate) || raw.defaultTaxRate < 0 || raw.defaultTaxRate > 100)) {
+    throw badRequest("defaultTaxRate must be between 0 and 100");
+  }
+  if (raw.defaultPaymentTermDays !== void 0 && (!isFiniteNumber(raw.defaultPaymentTermDays) || raw.defaultPaymentTermDays < 0 || raw.defaultPaymentTermDays > 3650)) {
+    throw badRequest("defaultPaymentTermDays must be between 0 and 3650");
+  }
+  if (raw.nextOfferNumber !== void 0 && (!isFiniteNumber(raw.nextOfferNumber) || !Number.isInteger(raw.nextOfferNumber) || raw.nextOfferNumber < 1)) {
+    throw badRequest("nextOfferNumber must be a positive integer");
+  }
+  if (raw.nextInvoiceNumber !== void 0 && (!isFiniteNumber(raw.nextInvoiceNumber) || !Number.isInteger(raw.nextInvoiceNumber) || raw.nextInvoiceNumber < 1)) {
+    throw badRequest("nextInvoiceNumber must be a positive integer");
+  }
+  if (raw.fiscalYearStartMonth !== void 0 && (!isFiniteNumber(raw.fiscalYearStartMonth) || !Number.isInteger(raw.fiscalYearStartMonth) || raw.fiscalYearStartMonth < 1 || raw.fiscalYearStartMonth > 12)) {
+    throw badRequest("fiscalYearStartMonth must be an integer between 1 and 12");
+  }
+  if (raw.offerPrefix !== void 0) {
+    if (typeof raw.offerPrefix !== "string" || ILLEGAL_FILENAME_CHARS.test(raw.offerPrefix) || raw.offerPrefix.includes("..")) {
+      throw badRequest("offerPrefix contains invalid filename characters");
+    }
+  }
+  if (raw.invoicePrefix !== void 0) {
+    if (typeof raw.invoicePrefix !== "string" || ILLEGAL_FILENAME_CHARS.test(raw.invoicePrefix) || raw.invoicePrefix.includes("..")) {
+      throw badRequest("invoicePrefix contains invalid filename characters");
+    }
+  }
+  if (raw.offerNumberFormat !== void 0) {
+    const check = validateTemplate2(raw.offerNumberFormat);
+    if (!check.valid) {
+      throw badRequest(check.errors[0] ?? "Invalid offerNumberFormat");
+    }
+  }
+  if (raw.invoiceNumberFormat !== void 0) {
+    const check = validateTemplate2(raw.invoiceNumberFormat);
+    if (!check.valid) {
+      throw badRequest(check.errors[0] ?? "Invalid invoiceNumberFormat");
+    }
+  }
+  return raw;
+}
+
+// src/routes/customer.routes.ts
+function createCustomerRoutes(storage) {
+  const router = (0, import_express.Router)();
+  router.get("/", (_req, res) => {
+    const db = storage.getDatabase();
+    res.json({
+      customers: db.customers,
+      total: db.customers.length
+    });
+  });
+  router.get(
+    "/:id",
+    (req, res, next) => {
+      const db = storage.getDatabase();
+      const customer = db.customers.find((c) => c.id === req.params.id);
+      if (!customer) {
+        next(notFound(`Customer not found: ${req.params.id}`));
+        return;
+      }
+      res.json({ customer });
+    }
+  );
+  router.post(
+    "/",
+    async (req, res, next) => {
+      try {
+        const data = assertCustomerCreatePayload(req.body);
+        const now = (/* @__PURE__ */ new Date()).toISOString();
+        const customer = {
+          id: v4_default(),
+          name: data.name,
+          email: data.email,
+          phone: data.phone || "",
+          company: data.company,
+          address: data.address,
+          notes: data.notes,
+          createdAt: now,
+          updatedAt: now
+        };
+        await storage.updateDatabase((db) => {
+          db.customers.push(customer);
+        });
+        res.status(201).json({ customer });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+  router.put(
+    "/:id",
+    async (req, res, next) => {
+      try {
+        const data = assertCustomerUpdatePayload(req.body);
+        let updatedCustomer = null;
+        await storage.updateDatabase((db) => {
+          const index = db.customers.findIndex((c) => c.id === req.params.id);
+          const existing = index !== -1 ? db.customers[index] : void 0;
+          if (!existing) {
+            throw notFound(`Customer not found: ${req.params.id}`);
+          }
+          updatedCustomer = {
+            ...existing,
+            name: data.name ?? existing.name,
+            email: data.email ?? existing.email,
+            phone: data.phone ?? existing.phone,
+            company: data.company !== void 0 ? data.company : existing.company,
+            notes: data.notes !== void 0 ? data.notes : existing.notes,
+            address: data.address ? { ...existing.address, ...data.address } : existing.address,
+            updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+          };
+          db.customers[index] = updatedCustomer;
+        });
+        res.json({ customer: updatedCustomer });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+  router.delete(
+    "/:id",
+    async (req, res, next) => {
+      try {
+        await storage.updateDatabase((db) => {
+          const index = db.customers.findIndex((c) => c.id === req.params.id);
+          if (index === -1) {
+            throw notFound(`Customer not found: ${req.params.id}`);
+          }
+          db.customers.splice(index, 1);
+        });
+        res.status(204).send();
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+  return router;
+}
+
+// src/routes/document.routes.ts
+var import_express2 = __toESM(require_express2(), 1);
+function generateDocumentNumber(settings, isOffer, date = /* @__PURE__ */ new Date()) {
+  const year = date.getUTCFullYear().toString();
+  const prefix = isOffer ? settings.offerPrefix : settings.invoicePrefix;
+  const format = isOffer ? settings.offerNumberFormat : settings.invoiceNumberFormat;
+  const globalCounter = isOffer ? settings.nextOfferNumber : settings.nextInvoiceNumber;
+  const countersByYear = isOffer ? settings.offerCountersByYear : settings.invoiceCountersByYear;
+  const yearCounter = countersByYear[year] ?? 1;
+  const variables = buildDocumentNumberVariables2(prefix, globalCounter, yearCounter, date);
+  return formatDocumentNumber2(format, variables);
+}
+function incrementCounters(settings, isOffer, year) {
+  if (isOffer) {
+    settings.nextOfferNumber++;
+    if (settings.offerCountersByYear[year] === void 0) {
+      settings.offerCountersByYear[year] = 1;
+    }
+    settings.offerCountersByYear[year]++;
+  } else {
+    settings.nextInvoiceNumber++;
+    if (settings.invoiceCountersByYear[year] === void 0) {
+      settings.invoiceCountersByYear[year] = 1;
+    }
+    settings.invoiceCountersByYear[year]++;
+  }
+}
+function createDocumentRoutes(storage) {
+  const router = (0, import_express2.Router)();
+  function toSummary(doc) {
+    return {
+      id: doc.id,
+      documentType: doc.documentType,
+      documentNumber: doc.documentNumber,
+      customerId: doc.customerId,
+      customerName: doc.customer.name,
+      total: doc.total,
+      status: doc.status,
+      dueDate: doc.dueDate,
+      createdAt: doc.createdAt
+    };
+  }
+  router.get(
+    "/",
+    async (req, res, next) => {
+      try {
+        const typeFilter = req.query.type;
+        if (typeFilter !== void 0 && typeFilter !== "offer" && typeFilter !== "invoice") {
+          next(badRequest("Invalid document type filter"));
+          return;
+        }
+        const documents = await storage.listDocuments(typeFilter);
+        const summaries = documents.map(toSummary);
+        res.json({
+          documents: summaries,
+          total: summaries.length
+        });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+  router.get(
+    "/offers",
+    async (_req, res, next) => {
+      try {
+        const documents = await storage.listDocuments("offer");
+        const summaries = documents.map(toSummary);
+        res.json({
+          documents: summaries,
+          total: summaries.length
+        });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+  router.get(
+    "/invoices",
+    async (_req, res, next) => {
+      try {
+        const documents = await storage.listDocuments("invoice");
+        const summaries = documents.map(toSummary);
+        res.json({
+          documents: summaries,
+          total: summaries.length
+        });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+  router.get(
+    "/:id",
+    async (req, res, next) => {
+      try {
+        let document2 = await storage.loadDocument("offer", req.params.id);
+        if (!document2) {
+          document2 = await storage.loadDocument("invoice", req.params.id);
+        }
+        if (!document2) {
+          next(notFound(`Document not found: ${req.params.id}`));
+          return;
+        }
+        res.json({ document: document2 });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+  router.post(
+    "/",
+    async (req, res, next) => {
+      try {
+        const raw = assertPlainObject(req.body);
+        const documentType = assertValidDocumentType(raw.documentType);
+        const validatedItems = assertDocumentItems(raw.items);
+        if (typeof raw.customerId !== "string" || !raw.customerId) {
+          next(badRequest("customerId is required"));
+          return;
+        }
+        if (raw.taxRate !== void 0 && (!isFiniteNumber(raw.taxRate) || raw.taxRate < 0 || raw.taxRate > 100)) {
+          next(badRequest("taxRate must be a finite number between 0 and 100"));
+          return;
+        }
+        if (raw.paymentTermDays !== void 0 && (!isFiniteNumber(raw.paymentTermDays) || raw.paymentTermDays < 0 || raw.paymentTermDays > 3650)) {
+          next(badRequest("paymentTermDays must be a finite number between 0 and 3650"));
+          return;
+        }
+        const data = req.body;
+        const created = await storage.withLock(async () => {
+          const db = storage.getDatabase();
+          const customer = db.customers.find((c) => c.id === data.customerId);
+          if (!customer) {
+            throw notFound(`Customer not found: ${data.customerId}`);
+          }
+          const settings = db.settings;
+          const now = /* @__PURE__ */ new Date();
+          const year = now.getUTCFullYear().toString();
+          const isOffer = documentType === "offer";
+          let documentNumber;
+          let shouldIncrementCounters = false;
+          if (data.documentNumber !== void 0 && data.documentNumber !== "") {
+            assertSafeDocumentNumber(data.documentNumber);
+            documentNumber = data.documentNumber;
+          } else {
+            documentNumber = generateDocumentNumber(settings, isOffer, now);
+            assertSafeDocumentNumber(documentNumber);
+            shouldIncrementCounters = true;
+          }
+          if (await storage.documentNumberExists(documentType, documentNumber)) {
+            throw conflict(`Document number "${documentNumber}" already exists`);
+          }
+          const items = validatedItems.map((item) => ({
+            id: v4_default(),
+            description: item.description,
+            quantity: item.quantity,
+            unitPrice: item.unitPrice,
+            total: roundCurrency(item.quantity * item.unitPrice)
+          }));
+          const subtotal = roundCurrency(
+            items.reduce((sum, item) => sum + item.total, 0)
+          );
+          const taxRate = data.taxRate ?? settings.defaultTaxRate;
+          const { taxAmount, total } = calculateTax(subtotal, taxRate);
+          const paymentTermDays = data.paymentTermDays ?? settings.defaultPaymentTermDays;
+          const dueDate = new Date(now.getTime() + paymentTermDays * 24 * 60 * 60 * 1e3);
+          const defaultTitle = isOffer ? settings.labels.offerTitle : settings.labels.invoiceTitle;
+          const initialStatus = "draft";
+          const statusHistory = [
+            {
+              timestamp: now.toISOString(),
+              fromStatus: null,
+              toStatus: initialStatus
+            }
+          ];
+          const document2 = {
+            id: v4_default(),
+            documentType,
+            documentTitle: data.documentTitle ?? defaultTitle,
+            documentNumber,
+            customerId: data.customerId,
+            customer: {
+              name: customer.name,
+              company: customer.company,
+              street: customer.address?.street ?? "",
+              postalCode: customer.address?.postalCode ?? "",
+              city: customer.address?.city ?? "",
+              country: customer.address?.country ?? ""
+            },
+            items,
+            subtotal,
+            taxRate,
+            taxAmount,
+            total,
+            paymentTermDays,
+            dueDate: dueDate.toISOString(),
+            introText: data.introText ?? settings.defaultIntroText,
+            notesText: data.notesText,
+            footerText: data.footerText ?? settings.defaultFooterText,
+            status: initialStatus,
+            statusHistory,
+            createdAt: now.toISOString(),
+            updatedAt: now.toISOString()
+          };
+          await storage.saveDocument(document2);
+          if (shouldIncrementCounters) {
+            const dbSnapshot = structuredClone(db);
+            try {
+              incrementCounters(db.settings, isOffer, year);
+              db.settings.updatedAt = now.toISOString();
+              await storage.saveDatabase();
+            } catch (err) {
+              Object.assign(db, dbSnapshot);
+              await storage.deleteDocument(document2).catch(() => void 0);
+              throw err;
+            }
+          }
+          return document2;
+        });
+        res.status(201).json({ document: created });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+  router.put(
+    "/:id",
+    async (req, res, next) => {
+      try {
+        assertPlainObject(req.body);
+        const data = req.body;
+        if (data.taxRate !== void 0 && (!isFiniteNumber(data.taxRate) || data.taxRate < 0 || data.taxRate > 100)) {
+          next(badRequest("taxRate must be a finite number between 0 and 100"));
+          return;
+        }
+        if (data.paymentTermDays !== void 0 && (!isFiniteNumber(data.paymentTermDays) || data.paymentTermDays < 0 || data.paymentTermDays > 3650)) {
+          next(badRequest("paymentTermDays must be a finite number between 0 and 3650"));
+          return;
+        }
+        const updatedDoc = await storage.withLock(async () => {
+          let found = await storage.findDocumentPathById("offer", req.params.id);
+          if (!found) {
+            found = await storage.findDocumentPathById("invoice", req.params.id);
+          }
+          if (!found) {
+            throw notFound(`Document not found: ${req.params.id}`);
+          }
+          const document2 = found.document;
+          const oldFilePath = found.filePath;
+          const isFinalizedInvoice = document2.documentType === "invoice" && document2.status !== "draft";
+          let nextStatus = document2.status;
+          if (data.status !== void 0) {
+            nextStatus = assertValidStatus(document2.documentType, data.status);
+            if (isFinalizedInvoice && nextStatus === "draft") {
+              throw badRequest("Finalized invoices cannot be reverted to draft");
+            }
+          }
+          if (isFinalizedInvoice) {
+            const triesContentEdit = data.items !== void 0 || data.taxRate !== void 0 || data.documentNumber !== void 0 && data.documentNumber !== document2.documentNumber || data.customerId !== void 0 && data.customerId !== document2.customerId || data.paymentTermDays !== void 0 && data.paymentTermDays !== document2.paymentTermDays || data.documentTitle !== void 0 && data.documentTitle !== document2.documentTitle;
+            if (triesContentEdit) {
+              throw badRequest("Finalized invoices cannot be modified; only status or notes can be updated");
+            }
+          }
+          const now = (/* @__PURE__ */ new Date()).toISOString();
+          const statusHistory = [...document2.statusHistory];
+          if (data.status !== void 0 && nextStatus !== document2.status) {
+            statusHistory.push({
+              timestamp: now,
+              fromStatus: document2.status,
+              toStatus: nextStatus,
+              note: data.statusNote
+            });
+          }
+          let items = document2.items;
+          let subtotal = document2.subtotal;
+          const nextTaxRate = data.taxRate ?? document2.taxRate;
+          let taxAmount = document2.taxAmount;
+          let total = document2.total;
+          if (data.items !== void 0) {
+            const validatedItems = assertDocumentItems(data.items);
+            items = validatedItems.map((item) => ({
+              id: v4_default(),
+              description: item.description,
+              quantity: item.quantity,
+              unitPrice: item.unitPrice,
+              total: roundCurrency(item.quantity * item.unitPrice)
+            }));
+            subtotal = roundCurrency(
+              items.reduce((sum, item) => sum + item.total, 0)
+            );
+            ({ taxAmount, total } = calculateTax(subtotal, nextTaxRate));
+          } else if (data.taxRate !== void 0 && data.taxRate !== document2.taxRate) {
+            ({ taxAmount, total } = calculateTax(subtotal, nextTaxRate));
+          }
+          let dueDate = document2.dueDate;
+          if (data.paymentTermDays !== void 0 && data.paymentTermDays !== document2.paymentTermDays) {
+            const createdAt = new Date(document2.createdAt);
+            dueDate = new Date(
+              createdAt.getTime() + data.paymentTermDays * 24 * 60 * 60 * 1e3
+            ).toISOString();
+          }
+          let documentNumber = document2.documentNumber;
+          const documentNumberChanged = data.documentNumber !== void 0 && data.documentNumber !== document2.documentNumber;
+          if (documentNumberChanged) {
+            if (document2.status !== "draft") {
+              throw badRequest("Document number can only be changed for draft documents");
+            }
+            const requestedNumber = data.documentNumber;
+            assertSafeDocumentNumber(requestedNumber);
+            if (await storage.documentNumberExists(
+              document2.documentType,
+              requestedNumber,
+              document2.id
+            )) {
+              throw conflict(`Document number "${requestedNumber}" already exists`);
+            }
+            documentNumber = requestedNumber;
+          }
+          const updated = {
+            ...document2,
+            documentTitle: data.documentTitle ?? document2.documentTitle,
+            documentNumber,
+            items,
+            subtotal,
+            taxRate: nextTaxRate,
+            taxAmount,
+            total,
+            paymentTermDays: data.paymentTermDays ?? document2.paymentTermDays,
+            dueDate,
+            introText: data.introText ?? document2.introText,
+            notesText: data.notesText ?? document2.notesText,
+            footerText: data.footerText ?? document2.footerText,
+            status: nextStatus,
+            statusHistory,
+            updatedAt: now
+          };
+          if (data.customerId && data.customerId !== document2.customerId) {
+            const db = storage.getDatabase();
+            const customer = db.customers.find((c) => c.id === data.customerId);
+            if (!customer) {
+              throw notFound(`Customer not found: ${data.customerId}`);
+            }
+            updated.customerId = data.customerId;
+            updated.customer = {
+              name: customer.name,
+              company: customer.company,
+              street: customer.address?.street ?? "",
+              postalCode: customer.address?.postalCode ?? "",
+              city: customer.address?.city ?? "",
+              country: customer.address?.country ?? ""
+            };
+          }
+          await storage.saveDocument(updated);
+          if (documentNumberChanged) {
+            await storage.deleteDocumentFile(document2.documentType, oldFilePath);
+          }
+          return updated;
+        });
+        res.json({ document: updatedDoc });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+  router.delete(
+    "/:id",
+    async (req, res, next) => {
+      try {
+        await storage.withLock(async () => {
+          let found = await storage.findDocumentPathById("offer", req.params.id);
+          if (!found) {
+            found = await storage.findDocumentPathById("invoice", req.params.id);
+          }
+          if (!found) {
+            throw notFound(`Document not found: ${req.params.id}`);
+          }
+          if (found.document.documentType === "invoice" && found.document.status !== "draft" && found.document.status !== "cancelled") {
+            throw badRequest("Sent, paid, or overdue invoices cannot be deleted");
+          }
+          await storage.deleteDocumentFile(found.document.documentType, found.filePath);
+        });
+        res.status(204).send();
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+  router.post(
+    "/convert-to-invoice",
+    async (req, res, next) => {
+      try {
+        assertPlainObject(req.body);
+        const { offerId, paymentTermDays, notesText, footerText } = req.body;
+        if (!offerId || typeof offerId !== "string") {
+          next(badRequest("offerId is required"));
+          return;
+        }
+        if (paymentTermDays !== void 0 && (!isFiniteNumber(paymentTermDays) || paymentTermDays < 0 || paymentTermDays > 3650)) {
+          next(badRequest("paymentTermDays must be a finite number between 0 and 3650"));
+          return;
+        }
+        const createdInvoice = await storage.withLock(async () => {
+          const offer = await storage.loadDocument("offer", offerId);
+          if (!offer) {
+            throw notFound(`Offer not found: ${offerId}`);
+          }
+          if (offer.documentType !== "offer") {
+            throw badRequest("Document is not an offer");
+          }
+          if (offer.convertedToInvoiceId) {
+            throw conflict("Offer has already been converted to an invoice");
+          }
+          if (offer.status === "cancelled") {
+            throw badRequest("Cancelled offers cannot be converted to an invoice");
+          }
+          const db = storage.getDatabase();
+          const settings = db.settings;
+          const now = /* @__PURE__ */ new Date();
+          const year = now.getUTCFullYear().toString();
+          const invoiceNumber = generateDocumentNumber(settings, false, now);
+          assertSafeDocumentNumber(invoiceNumber);
+          if (await storage.documentNumberExists("invoice", invoiceNumber)) {
+            throw conflict(`Generated invoice number "${invoiceNumber}" already exists`);
+          }
+          const terms = paymentTermDays ?? offer.paymentTermDays;
+          const dueDate = new Date(now.getTime() + terms * 24 * 60 * 60 * 1e3);
+          const invoice = {
+            ...offer,
+            id: v4_default(),
+            documentType: "invoice",
+            documentTitle: settings.labels.invoiceTitle,
+            documentNumber: invoiceNumber,
+            paymentTermDays: terms,
+            dueDate: dueDate.toISOString(),
+            notesText: notesText ?? offer.notesText,
+            footerText: footerText ?? offer.footerText,
+            status: "draft",
+            statusHistory: [
+              {
+                timestamp: now.toISOString(),
+                fromStatus: null,
+                toStatus: "draft",
+                note: `Converted from offer ${offer.documentNumber}`
+              }
+            ],
+            createdAt: now.toISOString(),
+            updatedAt: now.toISOString(),
+            convertedFromOfferId: offer.id,
+            convertedToInvoiceId: void 0
+          };
+          await storage.saveDocument(invoice);
+          const updatedOffer = {
+            ...offer,
+            status: "accepted",
+            statusHistory: [
+              ...offer.statusHistory,
+              {
+                timestamp: now.toISOString(),
+                fromStatus: offer.status,
+                toStatus: "accepted",
+                note: `Converted to invoice ${invoiceNumber}`
+              }
+            ],
+            updatedAt: now.toISOString(),
+            convertedToInvoiceId: invoice.id
+          };
+          try {
+            await storage.saveDocument(updatedOffer);
+            const dbSnapshot = structuredClone(db);
+            try {
+              incrementCounters(db.settings, false, year);
+              db.settings.updatedAt = now.toISOString();
+              await storage.saveDatabase();
+            } catch (err) {
+              Object.assign(db, dbSnapshot);
+              throw err;
+            }
+          } catch (err) {
+            await storage.deleteDocument(invoice).catch(() => void 0);
+            await storage.saveDocument(offer).catch(() => void 0);
+            throw err;
+          }
+          return invoice;
+        });
+        res.status(201).json({ document: createdInvoice });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+  return router;
+}
+
+// src/routes/business.routes.ts
+var import_express3 = __toESM(require_express2(), 1);
+function createBusinessRoutes(storage) {
+  const router = (0, import_express3.Router)();
+  router.get(
+    "/",
+    (_req, res) => {
+      const db = storage.getDatabase();
+      res.json({ business: db.business });
+    }
+  );
+  router.put(
+    "/",
+    async (req, res, next) => {
+      try {
+        assertPlainObject(req.body);
+        const data = req.body;
+        const now = (/* @__PURE__ */ new Date()).toISOString();
+        let updatedBusiness = null;
+        await storage.updateDatabase((db) => {
+          if (db.business) {
+            const existingBankDetails = db.business.bankDetails;
+            const bankDetails = data.bankDetails ? {
+              bankName: data.bankDetails.bankName ?? existingBankDetails?.bankName ?? "",
+              accountHolder: data.bankDetails.accountHolder ?? existingBankDetails?.accountHolder ?? "",
+              iban: data.bankDetails.iban ?? existingBankDetails?.iban ?? "",
+              bic: data.bankDetails.bic ?? existingBankDetails?.bic
+            } : existingBankDetails;
+            updatedBusiness = {
+              name: data.name ?? db.business.name,
+              address: data.address ? { ...db.business.address, ...data.address } : db.business.address,
+              phone: data.phone ?? db.business.phone,
+              email: data.email ?? db.business.email,
+              website: data.website !== void 0 ? data.website : db.business.website,
+              taxId: data.taxId !== void 0 ? data.taxId : db.business.taxId,
+              chamberOfCommerce: data.chamberOfCommerce !== void 0 ? data.chamberOfCommerce : db.business.chamberOfCommerce,
+              logo: data.logo !== void 0 ? data.logo : db.business.logo,
+              bankDetails,
+              updatedAt: now
+            };
+          } else {
+            updatedBusiness = {
+              name: data.name ?? "",
+              address: data.address ? {
+                street: data.address.street ?? "",
+                city: data.address.city ?? "",
+                state: data.address.state ?? "",
+                postalCode: data.address.postalCode ?? "",
+                country: data.address.country ?? ""
+              } : { street: "", city: "", state: "", postalCode: "", country: "" },
+              phone: data.phone ?? "",
+              email: data.email ?? "",
+              website: data.website,
+              taxId: data.taxId,
+              chamberOfCommerce: data.chamberOfCommerce,
+              logo: data.logo,
+              bankDetails: data.bankDetails ? {
+                bankName: data.bankDetails.bankName ?? "",
+                accountHolder: data.bankDetails.accountHolder ?? "",
+                iban: data.bankDetails.iban ?? "",
+                bic: data.bankDetails.bic
+              } : void 0,
+              updatedAt: now
+            };
+          }
+          db.business = updatedBusiness;
+        });
+        res.json({ business: updatedBusiness });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+  return router;
+}
+
+// src/routes/settings.routes.ts
+var import_express4 = __toESM(require_express2(), 1);
+
+// src/services/backup.service.ts
+var import_node_path4 = require("node:path");
+var import_promises2 = require("node:fs/promises");
+var import_node_fs5 = require("node:fs");
+
+// src/utils/csv.ts
+function generateCsv(headers, rows) {
+  const escape2 = (field) => {
+    let str = String(field);
+    const first = str.charAt(0);
+    if (first === "=" || first === "+" || first === "@" || first === "	" || first === "\r" || first === "-" && isNaN(Number(str))) {
+      str = "'" + str;
+    }
+    if (str.includes(",") || str.includes('"') || str.includes("\r") || str.includes("\n")) {
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+  };
+  const lines = [
+    headers.map(escape2).join(","),
+    ...rows.map((row) => row.map(escape2).join(","))
+  ];
+  return "\uFEFF" + lines.join("\r\n");
+}
+
+// src/services/vault-crypto.ts
+var import_node_crypto3 = require("node:crypto");
+var import_node_fs4 = require("node:fs");
+var import_node_zlib = require("node:zlib");
+var SENTINEL_PLAINTEXT = "SIMPEL_CRM_VAULT_PASSPHRASE_CHECK_V1";
+async function sha256File(filePath) {
+  return new Promise((resolve4, reject) => {
+    const hash = (0, import_node_crypto3.createHash)("sha256");
+    const stream = (0, import_node_fs4.createReadStream)(filePath);
+    stream.on("data", (chunk) => hash.update(chunk));
+    stream.on("end", () => resolve4(hash.digest("hex")));
+    stream.on("error", reject);
+  });
+}
+function computeManifestHash(input) {
+  const sortedFiles = [...input.files].sort((a, b) => a.path.localeCompare(b.path));
+  const canonical = JSON.stringify({
+    schemaVersion: input.schemaVersion,
+    id: input.id,
+    createdAt: input.createdAt,
+    appVersion: input.appVersion,
+    databaseVersion: input.databaseVersion,
+    reason: input.reason,
+    encrypted: input.encrypted,
+    files: sortedFiles.map((f) => ({ path: f.path, sha256: f.sha256, size: f.size }))
+  });
+  return (0, import_node_crypto3.createHash)("sha256").update(canonical, "utf-8").digest("hex");
+}
+function deriveVaultKey(passphrase, saltHex) {
+  return (0, import_node_crypto3.scryptSync)(passphrase, Buffer.from(saltHex, "hex"), 32, {
+    N: 16384,
+    r: 8,
+    p: 1
+  });
+}
+function createPassphraseCheck(passphrase) {
+  const salt = (0, import_node_crypto3.randomBytes)(16).toString("hex");
+  const key = deriveVaultKey(passphrase, salt);
+  const iv = (0, import_node_crypto3.randomBytes)(12);
+  const cipher = (0, import_node_crypto3.createCipheriv)("aes-256-gcm", key, iv);
+  const encrypted = Buffer.concat([cipher.update(SENTINEL_PLAINTEXT, "utf-8"), cipher.final()]);
+  const authTag = cipher.getAuthTag();
+  const payload = `${iv.toString("hex")}:${authTag.toString("hex")}:${encrypted.toString("hex")}`;
+  return { salt, check: payload };
+}
+function verifyPassphraseCheck(passphrase, salt, check) {
+  try {
+    const parts = check.split(":");
+    if (parts.length !== 3) return false;
+    const [ivHex, tagHex, dataHex] = parts;
+    if (!ivHex || !tagHex || !dataHex) return false;
+    const key = deriveVaultKey(passphrase, salt);
+    const decipher = (0, import_node_crypto3.createDecipheriv)("aes-256-gcm", key, Buffer.from(ivHex, "hex"));
+    decipher.setAuthTag(Buffer.from(tagHex, "hex"));
+    const decrypted = Buffer.concat([
+      decipher.update(Buffer.from(dataHex, "hex")),
+      decipher.final()
+    ]).toString("utf-8");
+    return decrypted === SENTINEL_PLAINTEXT;
+  } catch {
+    return false;
+  }
+}
+function encryptVaultPayload(rawJsonBuffer, passphrase) {
+  const compressed = (0, import_node_zlib.gzipSync)(rawJsonBuffer);
+  const salt = (0, import_node_crypto3.randomBytes)(16).toString("hex");
+  const key = deriveVaultKey(passphrase, salt);
+  const iv = (0, import_node_crypto3.randomBytes)(12);
+  const cipher = (0, import_node_crypto3.createCipheriv)("aes-256-gcm", key, iv);
+  const ciphertext = Buffer.concat([cipher.update(compressed), cipher.final()]);
+  const authTag = cipher.getAuthTag();
+  return {
+    ciphertext,
+    metadata: {
+      algorithm: "aes-256-gcm",
+      kdf: "scrypt",
+      salt,
+      iv: iv.toString("hex"),
+      authTag: authTag.toString("hex")
+    }
+  };
+}
+function decryptVaultPayload(ciphertext, metadata, passphrase) {
+  const alg = metadata.algorithm;
+  const kdf = metadata.kdf;
+  if (alg !== "aes-256-gcm" || kdf !== "scrypt") {
+    throw new Error("Unsupported encryption format");
+  }
+  const key = deriveVaultKey(passphrase, metadata.salt);
+  const decipher = (0, import_node_crypto3.createDecipheriv)("aes-256-gcm", key, Buffer.from(metadata.iv, "hex"));
+  decipher.setAuthTag(Buffer.from(metadata.authTag, "hex"));
+  const compressed = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+  return (0, import_node_zlib.gunzipSync)(compressed);
+}
+
+// src/migrations/v1.0.0-to-v1.1.0.ts
+var DEFAULT_FORMAT = "{PREFIX}-{YEAR}-{NUMBER:4}";
+function migrate(data) {
+  const existingSettings = data.settings;
+  return {
+    ...data,
+    version: "1.1.0",
+    settings: {
+      ...data.settings,
+      // Add new template format fields with default that matches old behavior
+      invoiceNumberFormat: existingSettings.invoiceNumberFormat ?? DEFAULT_FORMAT,
+      offerNumberFormat: existingSettings.offerNumberFormat ?? DEFAULT_FORMAT,
+      // Preserve existing counters if present
+      invoiceCountersByYear: existingSettings.invoiceCountersByYear ?? {},
+      offerCountersByYear: existingSettings.offerCountersByYear ?? {}
+    }
+  };
+}
+var fromVersion = "1.0.0";
+var toVersion = "1.1.0";
+
+// src/migrations/v1.1.0-to-v1.2.0.ts
+function migrate2(data) {
+  return {
+    ...data,
+    version: "1.2.0",
+    // Add empty products array if absent
+    products: Array.isArray(data.products) ? data.products : []
+  };
+}
+var fromVersion2 = "1.1.0";
+var toVersion2 = "1.2.0";
+
+// src/migrations/index.ts
+var migrations = [
+  {
+    fromVersion,
+    toVersion,
+    migrate
+  },
+  {
+    fromVersion: fromVersion2,
+    toVersion: toVersion2,
+    migrate: migrate2
+  }
+];
+function parseVersionParts(version) {
+  if (typeof version !== "string" || version.trim() === "") {
+    throw new Error(`Invalid database version: ${String(version)}`);
+  }
+  const parts = version.trim().split(".").map((p) => {
+    if (!/^\d+$/.test(p)) {
+      throw new Error(`Invalid semantic version segment "${p}" in "${version}"`);
+    }
+    return Number(p);
+  });
+  return parts;
+}
+function compareVersions(a, b) {
+  const partsA = parseVersionParts(a);
+  const partsB = parseVersionParts(b);
+  for (let i = 0; i < Math.max(partsA.length, partsB.length); i++) {
+    const partA = partsA[i] ?? 0;
+    const partB = partsB[i] ?? 0;
+    if (partA !== partB) {
+      return partA - partB;
+    }
+  }
+  return 0;
+}
+function assertCompatibleDatabaseVersion(version) {
+  if (typeof version !== "string" || version.trim() === "") {
+    throw new Error("Database version is missing or invalid");
+  }
+  if (compareVersions(version, CURRENT_DATABASE_VERSION) > 0) {
+    throw new Error(
+      `Database version v${version} is newer than supported v${CURRENT_DATABASE_VERSION}. Please update Simpel CRM.`
+    );
+  }
+}
+function runMigrations(data) {
+  let currentVersion = data.version;
+  let currentData = data;
+  if (compareVersions(currentVersion, CURRENT_DATABASE_VERSION) >= 0) {
+    return currentData;
+  }
+  console.log(`Migrating database from v${currentVersion} to v${CURRENT_DATABASE_VERSION}...`);
+  for (const migration of migrations) {
+    if (compareVersions(currentVersion, migration.fromVersion) === 0 && compareVersions(currentVersion, CURRENT_DATABASE_VERSION) < 0) {
+      console.log(`  Applying migration: v${migration.fromVersion} \u2192 v${migration.toVersion}`);
+      currentData = migration.migrate(currentData);
+      currentVersion = migration.toVersion;
+    }
+  }
+  if (compareVersions(currentVersion, CURRENT_DATABASE_VERSION) !== 0) {
+    throw new Error(
+      `Migration incomplete: reached v${currentVersion} but expected v${CURRENT_DATABASE_VERSION}. You may need to add a migration from v${currentVersion} to v${CURRENT_DATABASE_VERSION}.`
+    );
+  }
+  console.log(`Migration complete. Database is now at v${CURRENT_DATABASE_VERSION}`);
+  return currentData;
+}
+function needsMigration(version) {
+  return compareVersions(version, CURRENT_DATABASE_VERSION) < 0;
+}
+
+// src/services/backup.service.ts
+var TIMESTAMP_FOLDER_RE = /^\d{4}-\d{2}-\d{2}T/;
+var SAFETY_REASONS = /* @__PURE__ */ new Set([
+  "pre-reset",
+  "pre-migration",
+  "pre-restore",
+  "pre-update"
+]);
+var BackupService = class _BackupService {
+  constructor(storage, options = {}) {
+    this.storage = storage;
+    this.defaultVaultPath = options.defaultVaultPath ?? process.env.CRM_VAULT_PATH;
+    this.appVersion = options.appVersion ?? process.env.CRM_APP_VERSION ?? "1.4.0";
+    const envPassphrase = process.env.CRM_VAULT_PASSPHRASE;
+    if (envPassphrase && envPassphrase.length > 0) {
+      this.sessionPassphrase = envPassphrase;
+    }
+  }
+  backupInProgress = false;
+  activeBackupPromise = null;
+  intervalHandle = null;
+  sessionPassphrase = null;
+  lastMirrorWarning = null;
+  defaultVaultPath;
+  appVersion;
+  getBackupPath() {
+    const db = this.storage.getDatabase();
+    const settings = db.settings;
+    if (settings.useCustomBackupPath && settings.customBackupPath) {
+      return settings.customBackupPath;
+    }
+    if (this.defaultVaultPath && this.defaultVaultPath.trim().length > 0) {
+      return this.defaultVaultPath;
+    }
+    return (0, import_node_path4.join)(this.storage.getStoragePath(), "backups");
+  }
+  /**
+   * Resolve a Vault path even before StorageService has loaded database.json
+   * (used for corrupt-DB auto-recovery during startup).
+   */
+  getRecoverySearchPaths() {
+    const paths = [];
+    if (this.defaultVaultPath && this.defaultVaultPath.trim().length > 0) {
+      paths.push(this.defaultVaultPath);
+    }
+    paths.push((0, import_node_path4.join)(this.storage.getStoragePath(), "backups"));
+    return [...new Set(paths)];
+  }
+  static async validateCustomPath(path3, storagePath, disallowPath) {
+    if (typeof path3 !== "string" || path3.trim().length === 0) {
+      return { ok: false, error: "invalid-path" };
+    }
+    const resolvedPath = (0, import_node_path4.resolve)(path3);
+    const resolvedStorage = (0, import_node_path4.resolve)(storagePath);
+    const isWin = process.platform === "win32";
+    const pathCmp = isWin ? resolvedPath.toLowerCase() : resolvedPath;
+    const storageCmp = isWin ? resolvedStorage.toLowerCase() : resolvedStorage;
+    if (pathCmp === storageCmp || pathCmp.startsWith(storageCmp + import_node_path4.sep)) {
+      return { ok: false, error: "inside-storage" };
+    }
+    if (disallowPath) {
+      const resolvedDisallow = (0, import_node_path4.resolve)(disallowPath);
+      const disallowCmp = isWin ? resolvedDisallow.toLowerCase() : resolvedDisallow;
+      if (pathCmp === disallowCmp || pathCmp.startsWith(disallowCmp + import_node_path4.sep)) {
+        return { ok: false, error: "same-as-vault" };
+      }
+    }
+    try {
+      if ((0, import_node_fs5.existsSync)(resolvedPath)) {
+        await (0, import_promises2.access)(resolvedPath, import_promises2.constants.W_OK);
+        return { ok: true };
+      }
+      let ancestor = (0, import_node_path4.dirname)(resolvedPath);
+      while (ancestor !== (0, import_node_path4.dirname)(ancestor)) {
+        if ((0, import_node_fs5.existsSync)(ancestor)) {
+          await (0, import_promises2.access)(ancestor, import_promises2.constants.W_OK);
+          return { ok: true };
+        }
+        ancestor = (0, import_node_path4.dirname)(ancestor);
+      }
+      return { ok: false, error: "not-writable" };
+    } catch {
+      return { ok: false, error: "not-writable" };
+    }
+  }
+  setSessionPassphrase(passphrase) {
+    this.sessionPassphrase = passphrase && passphrase.length > 0 ? passphrase : null;
+  }
+  isEncryptionUnlocked() {
+    const db = this.storage.getDatabase();
+    if (!db.settings.vaultEncryptionEnabled) return true;
+    if (!this.sessionPassphrase) return false;
+    if (db.settings.vaultEncryptionSalt && db.settings.vaultEncryptionCheck) {
+      return verifyPassphraseCheck(
+        this.sessionPassphrase,
+        db.settings.vaultEncryptionSalt,
+        db.settings.vaultEncryptionCheck
+      );
+    }
+    return true;
+  }
+  async enableEncryption(passphrase) {
+    if (!passphrase || passphrase.length < 8) {
+      return { ok: false, error: "Passphrase must be at least 8 characters" };
+    }
+    const { salt, check } = createPassphraseCheck(passphrase);
+    await this.storage.updateDatabase((db) => {
+      db.settings.vaultEncryptionEnabled = true;
+      db.settings.vaultEncryptionSalt = salt;
+      db.settings.vaultEncryptionCheck = check;
+      db.settings.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    });
+    this.sessionPassphrase = passphrase;
+    return { ok: true };
+  }
+  async disableEncryption(passphrase) {
+    const db = this.storage.getDatabase();
+    if (db.settings.vaultEncryptionEnabled && db.settings.vaultEncryptionSalt && db.settings.vaultEncryptionCheck) {
+      const valid = verifyPassphraseCheck(
+        passphrase,
+        db.settings.vaultEncryptionSalt,
+        db.settings.vaultEncryptionCheck
+      );
+      if (!valid) {
+        return { ok: false, error: "Invalid passphrase" };
+      }
+    }
+    await this.storage.updateDatabase((database) => {
+      database.settings.vaultEncryptionEnabled = false;
+      database.settings.vaultEncryptionSalt = void 0;
+      database.settings.vaultEncryptionCheck = void 0;
+      database.settings.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    });
+    this.sessionPassphrase = null;
+    return { ok: true };
+  }
+  unlockWithPassphrase(passphrase) {
+    const db = this.storage.getDatabase();
+    if (!db.settings.vaultEncryptionEnabled) {
+      return true;
+    }
+    if (db.settings.vaultEncryptionSalt && db.settings.vaultEncryptionCheck) {
+      const valid = verifyPassphraseCheck(
+        passphrase,
+        db.settings.vaultEncryptionSalt,
+        db.settings.vaultEncryptionCheck
+      );
+      if (!valid) return false;
+    }
+    this.sessionPassphrase = passphrase;
+    return true;
+  }
+  async collectAllFilesRecursive(rootDir, currentDir = rootDir) {
+    const entries = await (0, import_promises2.readdir)(currentDir, { withFileTypes: true });
+    const files = [];
+    for (const entry of entries) {
+      const fullPath = (0, import_node_path4.join)(currentDir, entry.name);
+      if (entry.isDirectory()) {
+        files.push(...await this.collectAllFilesRecursive(rootDir, fullPath));
+      } else if (entry.isFile()) {
+        files.push((0, import_node_path4.relative)(rootDir, fullPath).split(import_node_path4.sep).join("/"));
+      }
+    }
+    return files.sort();
+  }
+  async buildSnapshotFilesAndVerify(snapshotDir, meta) {
+    const relPaths = await this.collectAllFilesRecursive(snapshotDir);
+    const fileEntries = [];
+    let totalBytes = 0;
+    for (const relPath of relPaths) {
+      if (relPath === "manifest.json") continue;
+      const fullPath = (0, import_node_path4.join)(snapshotDir, relPath);
+      const [sha256, info] = await Promise.all([sha256File(fullPath), (0, import_promises2.stat)(fullPath)]);
+      totalBytes += info.size;
+      fileEntries.push({
+        path: relPath,
+        sha256,
+        size: info.size
+      });
+    }
+    const stats = {
+      ...meta.stats,
+      totalBytes
+    };
+    const manifestHash = computeManifestHash({
+      schemaVersion: 1,
+      id: meta.id,
+      createdAt: meta.createdAt,
+      appVersion: this.appVersion,
+      databaseVersion: meta.databaseVersion,
+      reason: meta.reason,
+      encrypted: meta.encrypted,
+      files: fileEntries
+    });
+    const manifest = {
+      schemaVersion: 1,
+      id: meta.id,
+      createdAt: meta.createdAt,
+      appVersion: this.appVersion,
+      databaseVersion: meta.databaseVersion,
+      reason: meta.reason,
+      encrypted: meta.encrypted,
+      encryption: meta.encryption,
+      stats,
+      files: fileEntries,
+      manifestHash
+    };
+    await writeJsonFile((0, import_node_path4.join)(snapshotDir, "manifest.json"), manifest);
+    return manifest;
+  }
+  async verifySnapshotDir(snapshotDir, snapshotId) {
+    const errors = [];
+    const manifestPath = (0, import_node_path4.join)(snapshotDir, "manifest.json");
+    if (!(0, import_node_fs5.existsSync)(manifestPath)) {
+      return {
+        snapshotId,
+        valid: false,
+        checkedFiles: 0,
+        errors: ["manifest.json is missing"]
+      };
+    }
+    const manifestResult = await safeReadJsonFile(manifestPath);
+    if (!manifestResult.success) {
+      return {
+        snapshotId,
+        valid: false,
+        checkedFiles: 0,
+        errors: [`Invalid manifest.json: ${manifestResult.error.message}`]
+      };
+    }
+    const manifest = manifestResult.data;
+    const expectedHash = computeManifestHash({
+      schemaVersion: manifest.schemaVersion,
+      id: manifest.id,
+      createdAt: manifest.createdAt,
+      appVersion: manifest.appVersion,
+      databaseVersion: manifest.databaseVersion,
+      reason: manifest.reason,
+      encrypted: manifest.encrypted,
+      files: manifest.files
+    });
+    if (expectedHash !== manifest.manifestHash) {
+      errors.push("Manifest hash mismatch (manifest may have been tampered with)");
+    }
+    let checkedFiles = 0;
+    for (const entry of manifest.files) {
+      const target = (0, import_node_path4.join)(snapshotDir, entry.path);
+      if (!(0, import_node_fs5.existsSync)(target)) {
+        errors.push(`Missing file: ${entry.path}`);
+        continue;
+      }
+      const [actualSha, info] = await Promise.all([sha256File(target), (0, import_promises2.stat)(target)]);
+      if (info.size !== entry.size) {
+        errors.push(`Size mismatch for ${entry.path}: expected ${entry.size}, got ${info.size}`);
+      } else if (actualSha !== entry.sha256) {
+        errors.push(`SHA-256 mismatch for ${entry.path}`);
+      }
+      checkedFiles++;
+    }
+    return {
+      snapshotId,
+      valid: errors.length === 0,
+      checkedFiles,
+      errors
+    };
+  }
+  async verifySnapshot(snapshotId) {
+    const backupPath = this.getBackupPath();
+    const snapshotDir = (0, import_node_path4.join)(backupPath, snapshotId);
+    if (!(0, import_node_fs5.existsSync)(snapshotDir)) {
+      return {
+        snapshotId,
+        valid: false,
+        checkedFiles: 0,
+        errors: ["Snapshot directory not found"]
+      };
+    }
+    return this.verifySnapshotDir(snapshotDir, snapshotId);
+  }
+  async verifyAllSnapshots() {
+    const snapshots = await this.listBackups();
+    const results = [];
+    for (const snap of snapshots) {
+      results.push(await this.verifySnapshot(snap.timestamp));
+    }
+    return results;
+  }
+  async runBackup(force = false, reason = force ? "manual" : "scheduled") {
+    if (this.backupInProgress) {
+      return { success: false, error: "in-progress" };
+    }
+    this.backupInProgress = true;
+    const promise = this.executeRunBackup(force, reason);
+    this.activeBackupPromise = promise;
+    try {
+      return await promise;
+    } finally {
+      this.backupInProgress = false;
+      this.activeBackupPromise = null;
+    }
+  }
+  async executeRunBackup(force, reason) {
+    let stagingDir = null;
+    try {
+      const captured = await this.storage.withLock(async () => {
+        const db2 = structuredClone(this.storage.getDatabase());
+        const documents2 = await this.storage.listDocuments();
+        return { db: db2, documents: documents2 };
+      });
+      const { db, documents } = captured;
+      const settings = db.settings;
+      if (!force && settings.backupEnabled === false) {
+        return { success: false, error: "disabled" };
+      }
+      const customers = db.customers;
+      const products = db.products;
+      if (!force && customers.length === 0 && products.length === 0 && documents.length === 0) {
+        return { success: false, error: "empty" };
+      }
+      const encrypted = Boolean(settings.vaultEncryptionEnabled);
+      if (encrypted && !this.isEncryptionUnlocked()) {
+        return { success: false, error: "vault-locked" };
+      }
+      const backupPath = this.getBackupPath();
+      const createdAt = (/* @__PURE__ */ new Date()).toISOString();
+      const baseTimestamp = createdAt.replace(/[:.]/g, "-");
+      let snapshotId = baseTimestamp;
+      let counter = 1;
+      while ((0, import_node_fs5.existsSync)((0, import_node_path4.join)(backupPath, snapshotId))) {
+        snapshotId = `${baseTimestamp}-${counter}`;
+        counter++;
+      }
+      const stagingRoot = (0, import_node_path4.join)(backupPath, ".staging");
+      stagingDir = (0, import_node_path4.join)(stagingRoot, `${snapshotId}.tmp`);
+      const finalDir = (0, import_node_path4.join)(backupPath, snapshotId);
+      await (0, import_promises2.mkdir)(stagingDir, { recursive: true });
+      const offers = documents.filter((d) => d.documentType === "offer");
+      const invoices = documents.filter((d) => d.documentType === "invoice");
+      let encryptionMeta;
+      if (encrypted) {
+        const bundle = {
+          database: db,
+          offers,
+          invoices
+        };
+        const rawBuf = Buffer.from(JSON.stringify(bundle), "utf-8");
+        const { ciphertext, metadata } = encryptVaultPayload(rawBuf, this.sessionPassphrase);
+        encryptionMeta = metadata;
+        await (0, import_promises2.writeFile)((0, import_node_path4.join)(stagingDir, "vault.enc"), ciphertext);
+      } else {
+        for (const doc of documents) {
+          const year = new Date(doc.createdAt).getUTCFullYear().toString();
+          const subdir = doc.documentType === "offer" ? "offers" : "invoices";
+          const docDir = (0, import_node_path4.join)(stagingDir, subdir, year);
+          await (0, import_promises2.mkdir)(docDir, { recursive: true });
+          await writeJsonFile(
+            (0, import_node_path4.join)(docDir, `${doc.documentNumber}.json`),
+            createDocumentFile(doc)
+          );
+        }
+        await this.writeCsvFiles(stagingDir, customers, products, documents);
+        await writeJsonFile((0, import_node_path4.join)(stagingDir, "database.json"), db);
+      }
+      const manifest = await this.buildSnapshotFilesAndVerify(stagingDir, {
+        id: snapshotId,
+        createdAt,
+        databaseVersion: db.version,
+        reason,
+        encrypted,
+        encryption: encryptionMeta,
+        stats: {
+          customers: customers.length,
+          products: products.length,
+          invoices: invoices.length,
+          offers: offers.length,
+          totalBytes: 0
+        }
+      });
+      const verifyCheck = await this.verifySnapshotDir(stagingDir, snapshotId);
+      if (!verifyCheck.valid) {
+        throw new Error(`Staged snapshot failed verification: ${verifyCheck.errors.join("; ")}`);
+      }
+      await (0, import_promises2.rename)(stagingDir, finalDir);
+      stagingDir = null;
+      const lastBackupFile = (0, import_node_path4.join)(backupPath, ".last-backup.json");
+      await writeJsonFile(lastBackupFile, {
+        lastBackupTimestamp: Date.now(),
+        lastBackupFolder: snapshotId
+      });
+      await this.rotate(backupPath, 30);
+      let mirrorWarning;
+      if (settings.vaultMirrorEnabled && settings.vaultMirrorPath) {
+        mirrorWarning = await this.syncSnapshotToMirror(
+          finalDir,
+          snapshotId,
+          settings.vaultMirrorPath
+        );
+      } else {
+        this.lastMirrorWarning = null;
+      }
+      const summary = {
+        id: snapshotId,
+        createdAt: manifest.createdAt,
+        reason: manifest.reason,
+        encrypted: manifest.encrypted,
+        stats: manifest.stats,
+        path: finalDir,
+        mirrored: Boolean(settings.vaultMirrorEnabled && settings.vaultMirrorPath && !mirrorWarning)
+      };
+      console.log(`[vault] Snapshot created (${reason}): ${finalDir}`);
+      return {
+        success: true,
+        snapshot: summary,
+        path: finalDir,
+        timestamp: snapshotId,
+        mirrorWarning
+      };
+    } catch (error) {
+      if (stagingDir) {
+        await (0, import_promises2.rm)(stagingDir, { recursive: true, force: true }).catch(() => void 0);
+      }
+      console.error("[vault] Snapshot failed:", error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : "Unknown error"
+      };
+    }
+  }
+  async syncSnapshotToMirror(sourceDir, snapshotId, mirrorPath) {
+    let mirrorStaging = null;
+    try {
+      const check = await _BackupService.validateCustomPath(
+        mirrorPath,
+        this.storage.getStoragePath(),
+        this.getBackupPath()
+      );
+      if (!check.ok) {
+        const msg = `Mirror path invalid: ${check.error ?? "not-writable"}`;
+        this.lastMirrorWarning = msg;
+        return msg;
+      }
+      mirrorStaging = (0, import_node_path4.join)(mirrorPath, ".staging", `${snapshotId}.tmp`);
+      const mirrorFinal = (0, import_node_path4.join)(mirrorPath, snapshotId);
+      await (0, import_promises2.mkdir)((0, import_node_path4.dirname)(mirrorStaging), { recursive: true });
+      await (0, import_promises2.cp)(sourceDir, mirrorStaging, { recursive: true });
+      const verify = await this.verifySnapshotDir(mirrorStaging, snapshotId);
+      if (!verify.valid) {
+        throw new Error(`Mirrored snapshot failed verification: ${verify.errors.join("; ")}`);
+      }
+      await (0, import_promises2.rename)(mirrorStaging, mirrorFinal);
+      mirrorStaging = null;
+      await this.rotate(mirrorPath, 30);
+      this.lastMirrorWarning = null;
+      return void 0;
+    } catch (err) {
+      if (mirrorStaging) {
+        await (0, import_promises2.rm)(mirrorStaging, { recursive: true, force: true }).catch(() => void 0);
+      }
+      const msg = err instanceof Error ? err.message : "Mirror sync failed";
+      this.lastMirrorWarning = msg;
+      console.warn("[vault] Mirror sync warning:", msg);
+      return msg;
+    }
+  }
+  async writeCsvFiles(backupFolder, customers, products, documents) {
+    const money = (amount) => roundCurrency(amount).toFixed(2);
+    const isoDate = (iso) => typeof iso === "string" ? iso.slice(0, 10) : "";
+    const customerRows = customers.map((c) => [
+      c.id,
+      c.name,
+      c.email,
+      c.phone,
+      c.company ?? "",
+      c.address?.street ?? "",
+      c.address?.city ?? "",
+      c.address?.postalCode ?? "",
+      c.address?.country ?? "",
+      isoDate(c.createdAt)
+    ]);
+    await (0, import_promises2.writeFile)(
+      (0, import_node_path4.join)(backupFolder, "customers.csv"),
+      generateCsv(
+        ["id", "name", "email", "phone", "company", "street", "city", "postalCode", "country", "createdAt"],
+        customerRows
+      ),
+      "utf-8"
+    );
+    const productRows = products.map((p) => [
+      p.id,
+      p.description,
+      money(p.defaultPrice),
+      isoDate(p.createdAt)
+    ]);
+    await (0, import_promises2.writeFile)(
+      (0, import_node_path4.join)(backupFolder, "products.csv"),
+      generateCsv(["id", "description", "defaultPrice", "createdAt"], productRows),
+      "utf-8"
+    );
+    const invoices = documents.filter((d) => d.documentType === "invoice");
+    const offers = documents.filter((d) => d.documentType === "offer");
+    const docRow = (d) => [
+      d.documentNumber,
+      d.customer.name,
+      d.status,
+      money(d.subtotal),
+      String(d.taxRate),
+      money(d.taxAmount),
+      money(d.total),
+      isoDate(d.createdAt),
+      isoDate(d.dueDate)
+    ];
+    const docHeaders = [
+      "documentNumber",
+      "customerName",
+      "status",
+      "subtotal",
+      "taxRate",
+      "taxAmount",
+      "total",
+      "createdAt",
+      "dueDate"
+    ];
+    await (0, import_promises2.writeFile)(
+      (0, import_node_path4.join)(backupFolder, "invoices.csv"),
+      generateCsv(docHeaders, invoices.map(docRow)),
+      "utf-8"
+    );
+    await (0, import_promises2.writeFile)(
+      (0, import_node_path4.join)(backupFolder, "offers.csv"),
+      generateCsv(docHeaders, offers.map(docRow)),
+      "utf-8"
+    );
+    const itemRows = [];
+    for (const doc of documents) {
+      for (const item of doc.items) {
+        itemRows.push([
+          doc.documentNumber,
+          doc.documentType,
+          item.description,
+          item.quantity,
+          money(item.unitPrice),
+          money(item.total)
+        ]);
+      }
+    }
+    await (0, import_promises2.writeFile)(
+      (0, import_node_path4.join)(backupFolder, "document-items.csv"),
+      generateCsv(
+        ["documentNumber", "documentType", "description", "quantity", "unitPrice", "total"],
+        itemRows
+      ),
+      "utf-8"
+    );
+  }
+  getIsoWeekKey(dateStr) {
+    const date = new Date(dateStr);
+    if (Number.isNaN(date.getTime())) return dateStr.slice(0, 10);
+    const utc = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+    const dayNum = utc.getUTCDay() || 7;
+    utc.setUTCDate(utc.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(utc.getUTCFullYear(), 0, 1));
+    const weekNo = Math.ceil(((utc.getTime() - yearStart.getTime()) / 864e5 + 1) / 7);
+    return `${utc.getUTCFullYear()}-W${String(weekNo).padStart(2, "0")}`;
+  }
+  /**
+   * Grandfather-Father-Son (GFS) + Safety Snapshot rotation:
+   * - Keeps newest `maxCount` (default 30) overall snapshots
+   * - When multiple days/weeks/months exist, prioritizes keeping:
+   *   - up to 5 newest safety snapshots (pre-reset/pre-migration/pre-restore/pre-update)
+   *   - up to 14 newest daily snapshots
+   *   - up to 8 newest weekly snapshots
+   *   - up to 12 newest monthly snapshots
+   * - Never exceeds `maxCount` same-day non-safety snapshots so rapid/test runs cap at 30.
+   */
+  async rotate(backupPath, maxCount) {
+    try {
+      const subdirs = await listSubdirectories(backupPath);
+      const timestampFolders = subdirs.filter((d) => TIMESTAMP_FOLDER_RE.test(d)).sort().reverse();
+      if (timestampFolders.length <= maxCount) {
+        return;
+      }
+      const entries = [];
+      for (const folder of timestampFolders) {
+        const manifestRes = await safeReadJsonFile(
+          (0, import_node_path4.join)(backupPath, folder, "manifest.json")
+        );
+        if (manifestRes.success) {
+          entries.push({
+            folder,
+            createdAt: manifestRes.data.createdAt,
+            reason: manifestRes.data.reason
+          });
+        } else {
+          entries.push({
+            folder,
+            createdAt: folder.slice(0, 10),
+            reason: "manual"
+          });
+        }
+      }
+      const keep = /* @__PURE__ */ new Set();
+      let safetyCount = 0;
+      for (const entry of entries) {
+        if (SAFETY_REASONS.has(entry.reason) && safetyCount < 5) {
+          keep.add(entry.folder);
+          safetyCount++;
+        }
+      }
+      const dailyBuckets = /* @__PURE__ */ new Set();
+      const weeklyBuckets = /* @__PURE__ */ new Set();
+      const monthlyBuckets = /* @__PURE__ */ new Set();
+      for (const entry of entries) {
+        const dayKey = entry.createdAt.slice(0, 10);
+        const weekKey = this.getIsoWeekKey(entry.createdAt);
+        const monthKey = entry.createdAt.slice(0, 7);
+        if (!dailyBuckets.has(dayKey) && dailyBuckets.size < 14) {
+          dailyBuckets.add(dayKey);
+          keep.add(entry.folder);
+        }
+        if (!weeklyBuckets.has(weekKey) && weeklyBuckets.size < 8) {
+          weeklyBuckets.add(weekKey);
+          keep.add(entry.folder);
+        }
+        if (!monthlyBuckets.has(monthKey) && monthlyBuckets.size < 12) {
+          monthlyBuckets.add(monthKey);
+          keep.add(entry.folder);
+        }
+      }
+      for (const entry of entries) {
+        if (keep.size >= maxCount) break;
+        keep.add(entry.folder);
+      }
+      if (keep.size > maxCount) {
+        const nonSafety = entries.filter((e) => keep.has(e.folder) && !SAFETY_REASONS.has(e.reason));
+        while (keep.size > maxCount && nonSafety.length > 0) {
+          const oldest = nonSafety.pop();
+          if (oldest) keep.delete(oldest.folder);
+        }
+      }
+      for (const entry of entries) {
+        if (!keep.has(entry.folder)) {
+          await (0, import_promises2.rm)((0, import_node_path4.join)(backupPath, entry.folder), { recursive: true, force: true });
+        }
+      }
+    } catch (error) {
+      console.error("[vault] Rotation failed:", error);
+    }
+  }
+  /**
+   * Restore a verified snapshot back into live storage (creating a pre-restore safety snapshot first).
+   */
+  async restoreSnapshot(snapshotId, passphrase, options) {
+    const vaultPath = options?.overrideVaultPath ?? this.getBackupPath();
+    const snapshotDir = (0, import_node_path4.join)(vaultPath, snapshotId);
+    if (!(0, import_node_fs5.existsSync)(snapshotDir)) {
+      return {
+        success: false,
+        error: "Snapshot not found",
+        errorCode: "NOT_FOUND"
+      };
+    }
+    const verify = await this.verifySnapshotDir(snapshotDir, snapshotId);
+    if (!verify.valid) {
+      return {
+        success: false,
+        error: `Snapshot integrity check failed: ${verify.errors.join("; ")}`,
+        errorCode: "INTEGRITY_FAILED"
+      };
+    }
+    const manifestRes = await safeReadJsonFile((0, import_node_path4.join)(snapshotDir, "manifest.json"));
+    if (!manifestRes.success) {
+      return {
+        success: false,
+        error: "Failed to read manifest.json",
+        errorCode: "INTEGRITY_FAILED"
+      };
+    }
+    const manifest = manifestRes.data;
+    let restoredDb;
+    let restoredOffers = [];
+    let restoredInvoices = [];
+    if (manifest.encrypted) {
+      const secret = passphrase ?? this.sessionPassphrase;
+      if (!secret || !manifest.encryption) {
+        return {
+          success: false,
+          error: "Passphrase required to restore encrypted snapshot",
+          errorCode: "INVALID_PASSPHRASE"
+        };
+      }
+      try {
+        const ciphertext = await (0, import_promises2.readFile)((0, import_node_path4.join)(snapshotDir, "vault.enc"));
+        const plainBuf = decryptVaultPayload(ciphertext, manifest.encryption, secret);
+        const bundle = JSON.parse(plainBuf.toString("utf-8"));
+        if (!bundle.database) {
+          return {
+            success: false,
+            error: "Encrypted bundle missing database",
+            errorCode: "INTEGRITY_FAILED"
+          };
+        }
+        restoredDb = bundle.database;
+        restoredOffers = bundle.offers ?? [];
+        restoredInvoices = bundle.invoices ?? [];
+      } catch {
+        return {
+          success: false,
+          error: "Invalid passphrase or corrupted encrypted payload",
+          errorCode: "INVALID_PASSPHRASE"
+        };
+      }
+    } else {
+      const dbRes = await safeReadJsonFile((0, import_node_path4.join)(snapshotDir, "database.json"));
+      if (!dbRes.success) {
+        return {
+          success: false,
+          error: "Snapshot database.json is unreadable",
+          errorCode: "INTEGRITY_FAILED"
+        };
+      }
+      restoredDb = dbRes.data;
+      for (const entry of manifest.files) {
+        if (entry.path.startsWith("offers/") || entry.path.startsWith("invoices/")) {
+          const docRes = await safeReadJsonFile(
+            (0, import_node_path4.join)(snapshotDir, entry.path)
+          );
+          if (docRes.success && docRes.data.document) {
+            if (docRes.data.document.documentType === "offer") {
+              restoredOffers.push(docRes.data.document);
+            } else {
+              restoredInvoices.push(docRes.data.document);
+            }
+          }
+        }
+      }
+    }
+    try {
+      assertCompatibleDatabaseVersion(restoredDb.version);
+    } catch (err) {
+      return {
+        success: false,
+        error: err instanceof Error ? err.message : "Incompatible database version",
+        errorCode: "RESTORE_FAILED"
+      };
+    }
+    let safetySnapshotId;
+    if (!options?.skipSafetySnapshot) {
+      if (passphrase && !this.sessionPassphrase) {
+        this.unlockWithPassphrase(passphrase);
+      }
+      const safetyResult = await this.runBackup(true, "pre-restore");
+      if (safetyResult.success) {
+        safetySnapshotId = safetyResult.timestamp;
+      }
+    }
+    try {
+      await this.storage.withLock(async () => {
+        const storagePath = this.storage.getStoragePath();
+        const offersDir = (0, import_node_path4.join)(storagePath, "offers");
+        const invoicesDir = (0, import_node_path4.join)(storagePath, "invoices");
+        await (0, import_promises2.rm)(offersDir, { recursive: true, force: true });
+        await (0, import_promises2.rm)(invoicesDir, { recursive: true, force: true });
+        await (0, import_promises2.mkdir)(offersDir, { recursive: true });
+        await (0, import_promises2.mkdir)(invoicesDir, { recursive: true });
+        for (const doc of [...restoredOffers, ...restoredInvoices]) {
+          const check = validateDocumentNumber(doc.documentNumber);
+          if (!check.valid) continue;
+          await this.storage.saveDocument(doc);
+        }
+        await writeJsonFile((0, import_node_path4.join)(storagePath, "database.json"), restoredDb);
+        if (!options?.skipSafetySnapshot) {
+          await this.storage.reloadFromDisk();
+        }
+      });
+      return {
+        success: true,
+        restoredSnapshotId: snapshotId,
+        safetySnapshotId
+      };
+    } catch (err) {
+      return {
+        success: false,
+        error: err instanceof Error ? err.message : "Restore failed",
+        errorCode: "RESTORE_FAILED"
+      };
+    }
+  }
+  /**
+   * Attempt automatic recovery when live database.json is corrupt on startup.
+   */
+  async recoverCorruptDatabase() {
+    for (const candidateVault of this.getRecoverySearchPaths()) {
+      if (!(0, import_node_fs5.existsSync)(candidateVault)) continue;
+      const subdirs = await listSubdirectories(candidateVault);
+      const candidates = subdirs.filter((d) => TIMESTAMP_FOLDER_RE.test(d)).sort().reverse();
+      for (const id of candidates) {
+        const res = await this.restoreSnapshot(id, this.sessionPassphrase ?? void 0, {
+          skipSafetySnapshot: true,
+          overrideVaultPath: candidateVault
+        });
+        if (res.success) {
+          console.warn(`[vault] Recovered corrupt database from verified snapshot: ${id}`);
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+  async checkAndRun() {
+    try {
+      const backupPath = this.getBackupPath();
+      const lastBackupFile = (0, import_node_path4.join)(backupPath, ".last-backup.json");
+      const result = await safeReadJsonFile(lastBackupFile);
+      const lastTimestamp = result.success ? result.data.lastBackupTimestamp : 0;
+      if (Date.now() - lastTimestamp > 864e5) {
+        await this.runBackup(false, "scheduled");
+      }
+    } catch (err) {
+      console.error("[vault] checkAndRun failed:", err);
+    }
+  }
+  start() {
+    try {
+      const stagingDir = (0, import_node_path4.join)(this.getBackupPath(), ".staging");
+      if ((0, import_node_fs5.existsSync)(stagingDir)) {
+        void (0, import_promises2.rm)(stagingDir, { recursive: true, force: true }).catch(() => void 0);
+      }
+    } catch {
+    }
+    void this.checkAndRun();
+    this.intervalHandle = setInterval(() => {
+      void this.checkAndRun();
+    }, 36e5);
+    this.intervalHandle.unref();
+  }
+  stop() {
+    if (this.intervalHandle) {
+      clearInterval(this.intervalHandle);
+      this.intervalHandle = null;
+    }
+  }
+  async waitForIdle(timeoutMs = 15e3) {
+    if (!this.activeBackupPromise) return;
+    await Promise.race([
+      this.activeBackupPromise.then(() => void 0, () => void 0),
+      new Promise((resolve4) => setTimeout(resolve4, timeoutMs))
+    ]);
+  }
+  async listBackups() {
+    const backupPath = this.getBackupPath();
+    try {
+      const subdirs = await listSubdirectories(backupPath);
+      return subdirs.filter((d) => TIMESTAMP_FOLDER_RE.test(d)).sort().reverse().map((d) => ({ timestamp: d, path: (0, import_node_path4.join)(backupPath, d) }));
+    } catch {
+      return [];
+    }
+  }
+  async listSnapshots() {
+    const backupPath = this.getBackupPath();
+    const backups = await this.listBackups();
+    const summaries = [];
+    for (const b of backups) {
+      const manifestRes = await safeReadJsonFile(
+        (0, import_node_path4.join)(b.path, "manifest.json")
+      );
+      if (manifestRes.success) {
+        const m = manifestRes.data;
+        summaries.push({
+          id: m.id,
+          createdAt: m.createdAt,
+          reason: m.reason,
+          encrypted: m.encrypted,
+          stats: m.stats,
+          path: b.path
+        });
+      } else {
+        summaries.push({
+          id: b.timestamp,
+          createdAt: b.timestamp,
+          reason: "manual",
+          encrypted: false,
+          stats: { customers: 0, products: 0, invoices: 0, offers: 0, totalBytes: 0 },
+          path: (0, import_node_path4.join)(backupPath, b.timestamp)
+        });
+      }
+    }
+    return summaries;
+  }
+  async getLastBackupTimestamp() {
+    const backupPath = this.getBackupPath();
+    const lastBackupFile = (0, import_node_path4.join)(backupPath, ".last-backup.json");
+    const result = await safeReadJsonFile(lastBackupFile);
+    return result.success ? result.data.lastBackupTimestamp : null;
+  }
+  async getStatus() {
+    const db = this.storage.getDatabase();
+    const settings = db.settings;
+    const [snapshots, lastBackupTimestamp] = await Promise.all([
+      this.listSnapshots(),
+      this.getLastBackupTimestamp()
+    ]);
+    const totalBytes = snapshots.reduce((sum, s) => sum + s.stats.totalBytes, 0);
+    return {
+      vaultPath: this.getBackupPath(),
+      mirrorEnabled: Boolean(settings.vaultMirrorEnabled),
+      mirrorPath: settings.vaultMirrorPath ?? null,
+      mirrorWarning: this.lastMirrorWarning,
+      encryptionEnabled: Boolean(settings.vaultEncryptionEnabled),
+      encryptionUnlocked: this.isEncryptionUnlocked(),
+      lastBackupTimestamp,
+      snapshotCount: snapshots.length,
+      totalBytes,
+      snapshots,
+      recoveryNotice: this.storage.getRecoveryNotice()
+    };
+  }
+};
+
+// src/routes/settings.routes.ts
+function createSettingsRoutes(storage, backup) {
+  const router = (0, import_express4.Router)();
+  router.get("/", (_req, res) => {
+    const db = storage.getDatabase();
+    const settings = {
+      ...DEFAULT_SETTINGS,
+      ...db.settings,
+      storagePath: storage.getStoragePath(),
+      updatedAt: db.settings.updatedAt
+    };
+    res.json({ settings });
+  });
+  router.put(
+    "/",
+    async (req, res, next) => {
+      try {
+        const data = assertSettingsPayload(req.body);
+        const now = (/* @__PURE__ */ new Date()).toISOString();
+        if (data.useCustomBackupPath && data.customBackupPath) {
+          const check = await BackupService.validateCustomPath(
+            data.customBackupPath,
+            storage.getStoragePath()
+          );
+          if (!check.ok) {
+            next(badRequest(`Invalid customBackupPath: ${check.error ?? "not-writable"}`));
+            return;
+          }
+        }
+        if (data.vaultMirrorEnabled && data.vaultMirrorPath) {
+          const check = await BackupService.validateCustomPath(
+            data.vaultMirrorPath,
+            storage.getStoragePath(),
+            backup.getBackupPath()
+          );
+          if (!check.ok) {
+            next(badRequest(`Invalid vaultMirrorPath: ${check.error ?? "not-writable"}`));
+            return;
+          }
+        }
+        await storage.updateDatabase((db2) => {
+          if (data.currency !== void 0) db2.settings.currency = data.currency;
+          if (data.currencySymbol !== void 0) db2.settings.currencySymbol = data.currencySymbol;
+          if (data.defaultTaxRate !== void 0) db2.settings.defaultTaxRate = data.defaultTaxRate;
+          if (data.defaultPaymentTermDays !== void 0) {
+            db2.settings.defaultPaymentTermDays = data.defaultPaymentTermDays;
+          }
+          if (data.offerPrefix !== void 0) db2.settings.offerPrefix = data.offerPrefix;
+          if (data.invoicePrefix !== void 0) db2.settings.invoicePrefix = data.invoicePrefix;
+          if (data.offerNumberFormat !== void 0) {
+            db2.settings.offerNumberFormat = data.offerNumberFormat;
+          }
+          if (data.invoiceNumberFormat !== void 0) {
+            db2.settings.invoiceNumberFormat = data.invoiceNumberFormat;
+          }
+          if (data.nextOfferNumber !== void 0) db2.settings.nextOfferNumber = data.nextOfferNumber;
+          if (data.nextInvoiceNumber !== void 0) {
+            db2.settings.nextInvoiceNumber = data.nextInvoiceNumber;
+          }
+          if (data.offerCountersByYear !== void 0) {
+            db2.settings.offerCountersByYear = data.offerCountersByYear;
+          }
+          if (data.invoiceCountersByYear !== void 0) {
+            db2.settings.invoiceCountersByYear = data.invoiceCountersByYear;
+          }
+          if (data.defaultIntroText !== void 0) {
+            db2.settings.defaultIntroText = data.defaultIntroText;
+          }
+          if (data.defaultNotesText !== void 0) {
+            db2.settings.defaultNotesText = data.defaultNotesText;
+          }
+          if (data.defaultFooterText !== void 0) {
+            db2.settings.defaultFooterText = data.defaultFooterText;
+          }
+          if (data.theme !== void 0) db2.settings.theme = data.theme;
+          if (data.language !== void 0) db2.settings.language = data.language;
+          if (data.dateFormat !== void 0) db2.settings.dateFormat = data.dateFormat;
+          if (data.fiscalYearStartMonth !== void 0) {
+            db2.settings.fiscalYearStartMonth = data.fiscalYearStartMonth;
+          }
+          if (data.backupEnabled !== void 0) db2.settings.backupEnabled = data.backupEnabled;
+          if (data.useCustomBackupPath !== void 0) {
+            db2.settings.useCustomBackupPath = data.useCustomBackupPath;
+          }
+          if (data.customBackupPath !== void 0) {
+            db2.settings.customBackupPath = data.customBackupPath;
+          }
+          if (data.vaultMirrorEnabled !== void 0) {
+            db2.settings.vaultMirrorEnabled = data.vaultMirrorEnabled;
+          }
+          if (data.vaultMirrorPath !== void 0) {
+            db2.settings.vaultMirrorPath = data.vaultMirrorPath;
+          }
+          if (data.labels) {
+            db2.settings.labels = {
+              ...db2.settings.labels,
+              ...data.labels
+            };
+          }
+          db2.settings.updatedAt = now;
+        });
+        const db = storage.getDatabase();
+        const settings = {
+          ...DEFAULT_SETTINGS,
+          ...db.settings,
+          storagePath: storage.getStoragePath(),
+          updatedAt: db.settings.updatedAt
+        };
+        res.json({ settings });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+  router.post(
+    "/storage-path",
+    async (req, res, next) => {
+      try {
+        const { newPath, deleteOld = false } = req.body;
+        if (!newPath || typeof newPath !== "string" || newPath.trim().length === 0) {
+          res.status(400).json({
+            success: false,
+            storagePath: storage.getStoragePath(),
+            message: "Invalid path provided"
+          });
+          return;
+        }
+        await backup.runBackup(true, "pre-migration").catch(() => void 0);
+        try {
+          const finalPath = await storage.migrateToNewPath(newPath, deleteOld);
+          res.json({
+            success: true,
+            storagePath: finalPath,
+            message: deleteOld ? "Data moved to new location" : "Data copied to new location (original files kept)"
+          });
+        } catch (err) {
+          res.status(400).json({
+            success: false,
+            storagePath: storage.getStoragePath(),
+            message: err instanceof Error ? err.message : "Failed to migrate storage path"
+          });
+        }
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+  router.post(
+    "/reset",
+    async (req, res, next) => {
+      try {
+        const { confirmationText } = req.body;
+        if (confirmationText !== "I want to reset") {
+          res.status(400).json({
+            success: false,
+            message: 'Invalid confirmation text. Please type "I want to reset" exactly.'
+          });
+          return;
+        }
+        await backup.runBackup(true, "pre-reset").catch(() => void 0);
+        await storage.resetAllData();
+        res.json({
+          success: true,
+          message: "All data has been reset successfully."
+        });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+  return router;
+}
+
+// src/routes/financial.routes.ts
+var import_express5 = __toESM(require_express2(), 1);
+var MONTH_NAMES_EN = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December"
+];
+function getQuarterFromMonth(month, fiscalYearStart) {
+  const fiscalMonth = (month - fiscalYearStart + 12) % 12;
+  if (fiscalMonth < 3) return "Q1";
+  if (fiscalMonth < 6) return "Q2";
+  if (fiscalMonth < 9) return "Q3";
+  return "Q4";
+}
+function getCurrentQuarter(fiscalYearStart) {
+  const now = /* @__PURE__ */ new Date();
+  return getQuarterFromMonth(now.getMonth() + 1, fiscalYearStart);
+}
+function endOfDay(date) {
+  const d = new Date(date);
+  d.setHours(23, 59, 59, 999);
+  return d;
+}
+function parseCustomEndDate(str) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    const [y, m, day] = str.split("-").map(Number);
+    return new Date(y ?? 2e3, (m ?? 1) - 1, day ?? 1, 23, 59, 59, 999);
+  }
+  return new Date(str);
+}
+function parseCustomStartDate(str) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    const [y, m, day] = str.split("-").map(Number);
+    return new Date(y ?? 2e3, (m ?? 1) - 1, day ?? 1, 0, 0, 0, 0);
+  }
+  return new Date(str);
+}
+function getQuarterDateRange(quarterIndex, year, fiscalYearStartMonth) {
+  const startMonthZeroBased = fiscalYearStartMonth - 1 + quarterIndex * 3;
+  const startDate = new Date(year, startMonthZeroBased, 1, 0, 0, 0, 0);
+  const endDate = new Date(year, startMonthZeroBased + 3, 0, 23, 59, 59, 999);
+  return {
+    startDate,
+    endDate,
+    label: `Q${quarterIndex + 1} ${year}`
+  };
+}
+function resolveDateRange(preset, year, fiscalYearStartMonth, startDateStr, endDateStr) {
+  const now = /* @__PURE__ */ new Date();
+  switch (preset) {
+    case "Q1":
+      return getQuarterDateRange(0, year, fiscalYearStartMonth);
+    case "Q2":
+      return getQuarterDateRange(1, year, fiscalYearStartMonth);
+    case "Q3":
+      return getQuarterDateRange(2, year, fiscalYearStartMonth);
+    case "Q4":
+      return getQuarterDateRange(3, year, fiscalYearStartMonth);
+    case "thisYear":
+      return {
+        startDate: new Date(year, 0, 1, 0, 0, 0, 0),
+        endDate: new Date(year, 11, 31, 23, 59, 59, 999),
+        label: `${year}`
+      };
+    case "yearToDate":
+      return {
+        startDate: new Date(year, 0, 1, 0, 0, 0, 0),
+        endDate: year === now.getFullYear() ? now : new Date(year, 11, 31, 23, 59, 59, 999),
+        label: `YTD ${year}`
+      };
+    case "allTime":
+      return {
+        startDate: new Date(2e3, 0, 1, 0, 0, 0, 0),
+        endDate: now,
+        label: "All Time"
+      };
+    case "custom":
+      if (startDateStr && endDateStr) {
+        const startDate = parseCustomStartDate(startDateStr);
+        const endDate = parseCustomEndDate(endDateStr);
+        if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+          throw badRequest("Invalid custom startDate or endDate");
+        }
+        if (startDate > endDate) {
+          throw badRequest("startDate must be before or equal to endDate");
+        }
+        const maxRangeMs = 15 * 366 * 24 * 60 * 60 * 1e3;
+        if (endDate.getTime() - startDate.getTime() > maxRangeMs) {
+          throw badRequest("Custom date range cannot exceed 15 years");
+        }
+        return {
+          startDate,
+          endDate,
+          label: "Custom Range"
+        };
+      }
+      break;
+    default:
+      break;
+  }
+  const currentQuarter = getCurrentQuarter(fiscalYearStartMonth);
+  const qIndex = parseInt(currentQuarter.charAt(1), 10) - 1;
+  return getQuarterDateRange(qIndex, year, fiscalYearStartMonth);
+}
+function createFinancialRoutes(storage) {
+  const router = (0, import_express5.Router)();
+  router.get(
+    "/overview",
+    async (req, res, next) => {
+      try {
+        const db = storage.getDatabase();
+        const fiscalYearStartMonth = db.settings.fiscalYearStartMonth ?? DEFAULT_SETTINGS.fiscalYearStartMonth;
+        const year = req.query.year ? parseInt(req.query.year, 10) : (/* @__PURE__ */ new Date()).getFullYear();
+        if (Number.isNaN(year) || year < 1970 || year > 2100) {
+          next(badRequest("Invalid year parameter"));
+          return;
+        }
+        const preset = req.query.preset;
+        let dateRange;
+        if (preset) {
+          dateRange = resolveDateRange(
+            preset,
+            year,
+            fiscalYearStartMonth,
+            req.query.startDate,
+            req.query.endDate
+          );
+        } else if (req.query.quarter) {
+          dateRange = resolveDateRange(req.query.quarter, year, fiscalYearStartMonth);
+        } else {
+          dateRange = resolveDateRange(
+            getCurrentQuarter(fiscalYearStartMonth),
+            year,
+            fiscalYearStartMonth
+          );
+        }
+        const allInvoices = await storage.listDocuments("invoice");
+        if (preset === "allTime" && allInvoices.length > 0) {
+          const invoiceDates = allInvoices.map((inv) => new Date(inv.createdAt).getTime());
+          const minDate = new Date(Math.min(...invoiceDates));
+          const maxDate = new Date(Math.max(...invoiceDates));
+          dateRange.startDate = new Date(minDate.getFullYear(), minDate.getMonth(), 1, 0, 0, 0, 0);
+          const now = /* @__PURE__ */ new Date();
+          const latestEndDate = new Date(
+            maxDate.getFullYear(),
+            maxDate.getMonth() + 1,
+            0,
+            23,
+            59,
+            59,
+            999
+          );
+          const currentEndDate = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+          dateRange.endDate = latestEndDate > currentEndDate ? latestEndDate : currentEndDate;
+        }
+        const filteredInvoices = allInvoices.filter((inv) => {
+          const invDate = new Date(inv.createdAt);
+          return invDate >= dateRange.startDate && invDate <= dateRange.endDate;
+        });
+        const yearInvoices = allInvoices.filter((inv) => {
+          const invDate = new Date(inv.createdAt);
+          return invDate.getFullYear() === year;
+        });
+        const quarterSummary = calculatePeriodSummary(
+          filteredInvoices,
+          dateRange.startDate,
+          dateRange.endDate,
+          dateRange.label
+        );
+        const monthlyRevenue = calculateMonthlyRevenue(yearInvoices, year);
+        const ytdStats = calculateYTDStats(yearInvoices);
+        const aging = calculateAging(allInvoices);
+        const statusBreakdown = calculateStatusBreakdown(filteredInvoices);
+        const prevYearStart = new Date(dateRange.startDate);
+        prevYearStart.setFullYear(prevYearStart.getFullYear() - 1);
+        const prevYearEnd = new Date(dateRange.endDate);
+        prevYearEnd.setFullYear(prevYearEnd.getFullYear() - 1);
+        const prevPeriodInvoices = allInvoices.filter((inv) => {
+          const invDate = new Date(inv.createdAt);
+          return invDate >= prevYearStart && invDate <= prevYearEnd;
+        });
+        const previousYearComparison = calculatePreviousYearComparisonFromPeriod(
+          quarterSummary,
+          prevPeriodInvoices
+        );
+        const { granularity, data: timeSeriesRevenue } = calculateTimeSeriesRevenue(
+          filteredInvoices,
+          dateRange.startDate,
+          dateRange.endDate
+        );
+        const overview = {
+          quarterSummary,
+          monthlyRevenue,
+          timeSeriesRevenue,
+          timeSeriesGranularity: granularity,
+          ytdRevenue: ytdStats.revenue,
+          ytdVat: ytdStats.vat,
+          ytdInvoiceCount: ytdStats.count,
+          aging,
+          statusBreakdown,
+          previousYearComparison,
+          fiscalYearStartMonth
+        };
+        res.json({ overview });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+  return router;
+}
+function calculatePeriodSummary(invoices, startDate, endDate, label) {
+  let totalRevenue = 0;
+  let totalVat = 0;
+  let paidAmount = 0;
+  let outstandingAmount = 0;
+  let overdueAmount = 0;
+  const vatByRate = /* @__PURE__ */ new Map();
+  const now = /* @__PURE__ */ new Date();
+  for (const inv of invoices) {
+    if (inv.status === "paid") {
+      totalRevenue += inv.subtotal;
+      totalVat += inv.taxAmount;
+      paidAmount += inv.total;
+      const rate = inv.taxRate;
+      const existing = vatByRate.get(rate) ?? { revenue: 0, vat: 0 };
+      existing.revenue = roundCurrency(existing.revenue + inv.subtotal);
+      existing.vat = roundCurrency(existing.vat + inv.taxAmount);
+      vatByRate.set(rate, existing);
+    } else if (inv.status !== "cancelled" && inv.status !== "draft") {
+      outstandingAmount += inv.total;
+      const dueDate = new Date(inv.dueDate);
+      if (dueDate < now || inv.status === "overdue") {
+        overdueAmount += inv.total;
+      }
+    }
+  }
+  const vatBreakdown = Array.from(vatByRate.entries()).map(([rate, data]) => ({
+    rate,
+    revenue: roundCurrency(data.revenue),
+    vatAmount: roundCurrency(data.vat)
+  })).sort((a, b) => b.rate - a.rate);
+  const quarter = label.match(/Q[1-4]/)?.[0] ?? "Q1";
+  const year = startDate.getFullYear();
+  return {
+    quarter,
+    year,
+    startDate: startDate.toISOString(),
+    endDate: endDate.toISOString(),
+    totalRevenue: roundCurrency(totalRevenue),
+    totalVat: roundCurrency(totalVat),
+    vatBreakdown,
+    invoiceCount: invoices.length,
+    paidAmount: roundCurrency(paidAmount),
+    outstandingAmount: roundCurrency(outstandingAmount),
+    overdueAmount: roundCurrency(overdueAmount)
+  };
+}
+function calculatePreviousYearComparisonFromPeriod(currentPeriod, previousPeriodInvoices) {
+  let prevRevenue = 0;
+  for (const inv of previousPeriodInvoices) {
+    if (inv.status === "paid") {
+      prevRevenue += inv.subtotal;
+    }
+  }
+  prevRevenue = roundCurrency(prevRevenue);
+  if (prevRevenue === 0) {
+    return void 0;
+  }
+  const percentageChange = roundCurrency(
+    (currentPeriod.totalRevenue - prevRevenue) / prevRevenue * 100
+  );
+  return {
+    revenue: prevRevenue,
+    percentageChange
+  };
+}
+function calculateMonthlyRevenue(invoices, year) {
+  const monthlyData = [];
+  for (let month = 1; month <= 12; month++) {
+    const monthInvoices = invoices.filter((inv) => {
+      const invDate = new Date(inv.createdAt);
+      return invDate.getMonth() + 1 === month && invDate.getFullYear() === year;
+    });
+    let revenue = 0;
+    let vatAmount = 0;
+    let paidAmount = 0;
+    let outstandingAmount = 0;
+    for (const inv of monthInvoices) {
+      if (inv.status === "paid") {
+        revenue += inv.subtotal;
+        vatAmount += inv.taxAmount;
+        paidAmount += inv.total;
+      } else if (inv.status !== "cancelled" && inv.status !== "draft") {
+        outstandingAmount += inv.total;
+      }
+    }
+    monthlyData.push({
+      month,
+      year,
+      monthName: MONTH_NAMES_EN[month - 1] ?? `Month ${String(month)}`,
+      revenue: roundCurrency(revenue),
+      vatAmount: roundCurrency(vatAmount),
+      invoiceCount: monthInvoices.length,
+      paidAmount: roundCurrency(paidAmount),
+      outstandingAmount: roundCurrency(outstandingAmount)
+    });
+  }
+  return monthlyData;
+}
+function determineGranularity(startDate, endDate) {
+  const diffMs = endDate.getTime() - startDate.getTime();
+  const diffDays = diffMs / (1e3 * 60 * 60 * 24);
+  const diffWeeks = diffDays / 7;
+  const diffMonths = diffDays / 30;
+  if (diffWeeks < 4) {
+    return "day";
+  } else if (diffMonths < 4) {
+    return "week";
+  } else {
+    return "month";
+  }
+}
+function calculateTimeSeriesRevenue(invoices, startDate, endDate) {
+  const granularity = determineGranularity(startDate, endDate);
+  const data = [];
+  const periods = [];
+  let current = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate(), 0, 0, 0, 0);
+  if (granularity === "day") {
+    while (current <= endDate) {
+      const periodStart = new Date(current);
+      const periodEnd = endOfDay(current);
+      const label = periodStart.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      periods.push({ start: periodStart, end: periodEnd, label });
+      current.setDate(current.getDate() + 1);
+    }
+  } else if (granularity === "week") {
+    const dayOfWeek = current.getDay();
+    current.setDate(current.getDate() - dayOfWeek);
+    let weekNum = 1;
+    while (current <= endDate) {
+      const periodStart = new Date(current);
+      const periodEnd = new Date(current);
+      periodEnd.setDate(periodEnd.getDate() + 6);
+      periodEnd.setHours(23, 59, 59, 999);
+      const label = `Week ${weekNum}`;
+      periods.push({ start: periodStart, end: periodEnd, label });
+      current.setDate(current.getDate() + 7);
+      weekNum++;
+    }
+  } else {
+    current = new Date(startDate.getFullYear(), startDate.getMonth(), 1, 0, 0, 0, 0);
+    while (current <= endDate) {
+      const periodStart = new Date(current);
+      const periodEnd = new Date(current.getFullYear(), current.getMonth() + 1, 0, 23, 59, 59, 999);
+      const label = periodStart.toLocaleDateString("en-US", { month: "short" });
+      periods.push({ start: periodStart, end: periodEnd, label });
+      current.setMonth(current.getMonth() + 1);
+    }
+  }
+  for (const period of periods) {
+    const periodInvoices = invoices.filter((inv) => {
+      const invDate = new Date(inv.createdAt);
+      return invDate >= period.start && invDate <= period.end;
+    });
+    let revenue = 0;
+    let vatAmount = 0;
+    let paidAmount = 0;
+    let outstandingAmount = 0;
+    for (const inv of periodInvoices) {
+      if (inv.status === "paid") {
+        revenue += inv.subtotal;
+        vatAmount += inv.taxAmount;
+        paidAmount += inv.total;
+      } else if (inv.status !== "cancelled" && inv.status !== "draft") {
+        outstandingAmount += inv.total;
+      }
+    }
+    data.push({
+      label: period.label,
+      startDate: period.start.toISOString(),
+      endDate: period.end.toISOString(),
+      revenue: roundCurrency(revenue),
+      vatAmount: roundCurrency(vatAmount),
+      invoiceCount: periodInvoices.length,
+      paidAmount: roundCurrency(paidAmount),
+      outstandingAmount: roundCurrency(outstandingAmount)
+    });
+  }
+  return { granularity, data };
+}
+function calculateYTDStats(invoices) {
+  let revenue = 0;
+  let vat = 0;
+  let count = 0;
+  for (const inv of invoices) {
+    if (inv.status === "paid") {
+      revenue += inv.subtotal;
+      vat += inv.taxAmount;
+      count++;
+    }
+  }
+  return {
+    revenue: roundCurrency(revenue),
+    vat: roundCurrency(vat),
+    count
+  };
+}
+function calculateAging(invoices) {
+  const now = /* @__PURE__ */ new Date();
+  const buckets = [
+    { label: "0-30 days", count: 0, amount: 0, invoiceIds: [] },
+    { label: "31-60 days", count: 0, amount: 0, invoiceIds: [] },
+    { label: "61-90 days", count: 0, amount: 0, invoiceIds: [] },
+    { label: "90+ days", count: 0, amount: 0, invoiceIds: [] }
+  ];
+  const unpaidInvoices = invoices.filter(
+    (inv) => inv.status !== "paid" && inv.status !== "cancelled" && inv.status !== "draft"
+  );
+  for (const inv of unpaidInvoices) {
+    const dueDate = new Date(inv.dueDate);
+    const daysOverdue = Math.floor((now.getTime() - dueDate.getTime()) / (1e3 * 60 * 60 * 24));
+    if (daysOverdue <= 0) {
+      continue;
+    }
+    let bucketIndex;
+    if (daysOverdue <= 30) {
+      bucketIndex = 0;
+    } else if (daysOverdue <= 60) {
+      bucketIndex = 1;
+    } else if (daysOverdue <= 90) {
+      bucketIndex = 2;
+    } else {
+      bucketIndex = 3;
+    }
+    const bucket = buckets[bucketIndex];
+    if (bucket) {
+      bucket.count++;
+      bucket.amount = roundCurrency(bucket.amount + inv.total);
+      bucket.invoiceIds.push(inv.id);
+    }
+  }
+  return buckets;
+}
+function calculateStatusBreakdown(invoices) {
+  const statusMap = /* @__PURE__ */ new Map();
+  for (const inv of invoices) {
+    const existing = statusMap.get(inv.status) ?? { count: 0, amount: 0 };
+    existing.count++;
+    existing.amount = roundCurrency(existing.amount + inv.total);
+    statusMap.set(inv.status, existing);
+  }
+  return Array.from(statusMap.entries()).map(([status, data]) => ({
+    status,
+    count: data.count,
+    amount: data.amount
+  }));
+}
+
+// src/routes/dashboard.routes.ts
+var import_express6 = __toESM(require_express2(), 1);
+function createDashboardRoutes(storage) {
+  const router = (0, import_express6.Router)();
+  router.get(
+    "/",
+    async (_req, res, next) => {
+      try {
+        const db = storage.getDatabase();
+        const allInvoices = await storage.listDocuments("invoice");
+        const allOffers = await storage.listDocuments("offer");
+        const now = /* @__PURE__ */ new Date();
+        const thisYear = now.getFullYear();
+        const thisMonth = now.getMonth();
+        const validInvoices = allInvoices.filter(
+          (inv) => inv.status !== "draft" && inv.status !== "cancelled"
+        );
+        const paidInvoices = allInvoices.filter((inv) => inv.status === "paid");
+        const totalEarningsAllTime = roundCurrency(
+          paidInvoices.reduce((sum, inv) => sum + inv.total, 0)
+        );
+        const totalEarningsThisYear = roundCurrency(
+          paidInvoices.filter((inv) => new Date(inv.createdAt).getFullYear() === thisYear).reduce((sum, inv) => sum + inv.total, 0)
+        );
+        const totalEarningsThisMonth = roundCurrency(
+          paidInvoices.filter((inv) => {
+            const d = new Date(inv.createdAt);
+            return d.getFullYear() === thisYear && d.getMonth() === thisMonth;
+          }).reduce((sum, inv) => sum + inv.total, 0)
+        );
+        const outstandingInvoices = allInvoices.filter(
+          (inv) => inv.status === "sent" || inv.status === "overdue"
+        );
+        const outstandingAmount = roundCurrency(
+          outstandingInvoices.reduce((sum, inv) => sum + inv.total, 0)
+        );
+        const overdueInvoicesList = allInvoices.filter((inv) => {
+          if (inv.status === "paid" || inv.status === "cancelled" || inv.status === "draft") {
+            return false;
+          }
+          return inv.status === "overdue" || new Date(inv.dueDate) < now;
+        });
+        const overdueAmount = roundCurrency(
+          overdueInvoicesList.reduce((sum, inv) => sum + inv.total, 0)
+        );
+        const overdueInvoices = overdueInvoicesList.map((inv) => {
+          const dueDate = new Date(inv.dueDate);
+          const daysOverdue = Math.max(
+            0,
+            Math.floor((now.getTime() - dueDate.getTime()) / (1e3 * 60 * 60 * 24))
+          );
+          return {
+            id: inv.id,
+            documentNumber: inv.documentNumber,
+            customerName: inv.customer.name,
+            total: inv.total,
+            dueDate: inv.dueDate,
+            daysOverdue
+          };
+        }).sort((a, b) => b.daysOverdue - a.daysOverdue).slice(0, 5);
+        const sortedPaidByTotal = [...paidInvoices].sort((a, b) => b.total - a.total);
+        const topPaidInvoices = sortedPaidByTotal.slice(0, 3).map((inv) => ({
+          id: inv.id,
+          documentNumber: inv.documentNumber,
+          customerName: inv.customer.name,
+          total: inv.total,
+          paidDate: findPaidDate(inv)
+        }));
+        const customerRevenue = /* @__PURE__ */ new Map();
+        for (const inv of paidInvoices) {
+          const existing = customerRevenue.get(inv.customerId);
+          if (existing) {
+            existing.total = roundCurrency(existing.total + inv.total);
+            existing.count += 1;
+          } else {
+            customerRevenue.set(inv.customerId, {
+              id: inv.customerId,
+              name: inv.customer.name,
+              company: inv.customer.company,
+              total: inv.total,
+              count: 1
+            });
+          }
+        }
+        const topCustomers = Array.from(customerRevenue.values()).sort((a, b) => b.total - a.total).slice(0, 3).map((c) => ({
+          id: c.id,
+          name: c.name,
+          company: c.company,
+          totalRevenue: c.total,
+          invoiceCount: c.count
+        }));
+        const averageInvoiceValue = validInvoices.length > 0 ? roundCurrency(
+          validInvoices.reduce((sum, inv) => sum + inv.total, 0) / validInvoices.length
+        ) : 0;
+        const biggestInvoice = sortedPaidByTotal[0];
+        const biggestInvoiceEver = biggestInvoice ? {
+          id: biggestInvoice.id,
+          documentNumber: biggestInvoice.documentNumber,
+          customerName: biggestInvoice.customer.name,
+          total: biggestInvoice.total,
+          paidDate: findPaidDate(biggestInvoice)
+        } : null;
+        const stats = {
+          totalEarningsAllTime,
+          totalEarningsThisYear,
+          totalEarningsThisMonth,
+          totalCustomers: db.customers.length,
+          totalInvoices: allInvoices.length,
+          totalOffers: allOffers.length,
+          outstandingAmount,
+          overdueAmount,
+          overdueCount: overdueInvoicesList.length,
+          overdueInvoices,
+          topPaidInvoices,
+          topCustomers,
+          averageInvoiceValue,
+          biggestInvoiceEver
+        };
+        res.json({ stats });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+  return router;
+}
+function findPaidDate(invoice) {
+  const paidEntries = invoice.statusHistory.filter((entry) => entry.toStatus === "paid");
+  const latestPaid = paidEntries[paidEntries.length - 1];
+  return latestPaid ? latestPaid.timestamp : invoice.updatedAt;
+}
+
+// src/routes/product.routes.ts
+var import_express7 = __toESM(require_express2(), 1);
+function createProductRoutes(storage) {
+  const router = (0, import_express7.Router)();
+  router.get("/", (_req, res) => {
+    const db = storage.getDatabase();
+    res.json({
+      products: db.products
+    });
+  });
+  router.get(
+    "/:id",
+    (req, res, next) => {
+      const db = storage.getDatabase();
+      const product = db.products.find((p) => p.id === req.params.id);
+      if (!product) {
+        next(notFound(`Product not found: ${req.params.id}`));
+        return;
+      }
+      res.json({ product });
+    }
+  );
+  router.post(
+    "/",
+    async (req, res, next) => {
+      try {
+        const data = assertProductCreatePayload(req.body);
+        const now = (/* @__PURE__ */ new Date()).toISOString();
+        const product = {
+          id: v4_default(),
+          description: data.description,
+          defaultPrice: data.defaultPrice,
+          createdAt: now,
+          updatedAt: now
+        };
+        await storage.updateDatabase((db) => {
+          db.products.push(product);
+        });
+        res.status(201).json({ product });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+  router.put(
+    "/:id",
+    async (req, res, next) => {
+      try {
+        const data = assertProductUpdatePayload(req.body);
+        let updatedProduct = null;
+        await storage.updateDatabase((db) => {
+          const index = db.products.findIndex((p) => p.id === req.params.id);
+          const existing = index !== -1 ? db.products[index] : void 0;
+          if (!existing) {
+            throw notFound(`Product not found: ${req.params.id}`);
+          }
+          updatedProduct = {
+            ...existing,
+            description: data.description ?? existing.description,
+            defaultPrice: data.defaultPrice ?? existing.defaultPrice,
+            updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+          };
+          db.products[index] = updatedProduct;
+        });
+        res.json({ product: updatedProduct });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+  router.delete(
+    "/:id",
+    async (req, res, next) => {
+      try {
+        await storage.updateDatabase((db) => {
+          const index = db.products.findIndex((p) => p.id === req.params.id);
+          if (index === -1) {
+            throw notFound(`Product not found: ${req.params.id}`);
+          }
+          db.products.splice(index, 1);
+        });
+        res.status(204).send();
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+  return router;
+}
+
+// src/routes/backup.routes.ts
+var import_express8 = __toESM(require_express2(), 1);
+function createBackupRoutes(storage, backup) {
+  const router = (0, import_express8.Router)();
+  router.post(
+    "/",
+    async (_req, res, next) => {
+      try {
+        const result = await backup.runBackup(true, "manual");
+        if (result.error === "in-progress") {
+          res.status(409).json({ success: false, error: "Backup already in progress" });
+          return;
+        }
+        if (!result.success) {
+          res.status(500).json({ success: false, error: result.error ?? "Backup failed" });
+          return;
+        }
+        res.json({
+          success: true,
+          path: result.path,
+          timestamp: result.timestamp
+        });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+  router.get(
+    "/",
+    async (_req, res, next) => {
+      try {
+        const [backups, lastBackupTimestamp] = await Promise.all([
+          backup.listBackups(),
+          backup.getLastBackupTimestamp()
+        ]);
+        res.json({
+          backups,
+          lastBackupTimestamp,
+          backupPath: backup.getBackupPath()
+        });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+  router.post(
+    "/validate-path",
+    async (req, res, next) => {
+      try {
+        const body = req.body;
+        const rawPath = body?.path;
+        if (typeof rawPath !== "string" || rawPath.trim().length === 0) {
+          res.status(400).json({ ok: false, error: "invalid-path" });
+          return;
+        }
+        const result = await BackupService.validateCustomPath(rawPath, storage.getStoragePath());
+        res.json(result);
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+  return router;
+}
+
+// src/routes/vault.routes.ts
+var import_express9 = __toESM(require_express2(), 1);
+var VALID_REASONS = /* @__PURE__ */ new Set([
+  "scheduled",
+  "manual",
+  "pre-reset",
+  "pre-migration",
+  "pre-restore",
+  "pre-update"
+]);
+function createVaultRoutes(storage, backup) {
+  const router = (0, import_express9.Router)();
+  router.get(
+    "/status",
+    async (_req, res, next) => {
+      try {
+        const status = await backup.getStatus();
+        res.json(status);
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+  router.post(
+    "/dismiss-recovery-notice",
+    (_req, res) => {
+      storage.clearRecoveryNotice();
+      res.json({ success: true });
+    }
+  );
+  router.post(
+    "/snapshot",
+    async (req, res, next) => {
+      try {
+        const body = req.body;
+        const rawReason = body?.reason;
+        const reason = typeof rawReason === "string" && VALID_REASONS.has(rawReason) ? rawReason : "manual";
+        const result = await backup.runBackup(true, reason);
+        if (result.error === "in-progress") {
+          res.status(409).json(result);
+          return;
+        }
+        if (!result.success) {
+          res.status(result.error === "vault-locked" ? 423 : 500).json(result);
+          return;
+        }
+        res.json(result);
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+  router.post(
+    "/verify",
+    async (req, res, next) => {
+      try {
+        const body = req.body;
+        const snapshotId = body?.snapshotId;
+        if (snapshotId !== void 0) {
+          if (typeof snapshotId !== "string" || !snapshotId) {
+            next(badRequest("snapshotId must be a non-empty string"));
+            return;
+          }
+          const single = await backup.verifySnapshot(snapshotId);
+          res.json({ results: [single] });
+          return;
+        }
+        const results = await backup.verifyAllSnapshots();
+        res.json({ results });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+  router.post(
+    "/restore",
+    async (req, res, next) => {
+      try {
+        const body = req.body;
+        const snapshotId = body?.snapshotId;
+        const passphrase = body?.passphrase;
+        if (typeof snapshotId !== "string" || !snapshotId) {
+          next(badRequest("snapshotId is required"));
+          return;
+        }
+        if (passphrase !== void 0 && typeof passphrase !== "string") {
+          next(badRequest("passphrase must be a string"));
+          return;
+        }
+        const result = await backup.restoreSnapshot(snapshotId, passphrase);
+        if (!result.success) {
+          const status = result.errorCode === "NOT_FOUND" ? 404 : result.errorCode === "INVALID_PASSPHRASE" ? 401 : 400;
+          res.status(status).json(result);
+          return;
+        }
+        res.json(result);
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+  router.post(
+    "/encryption/enable",
+    async (req, res, next) => {
+      try {
+        const body = req.body;
+        const passphrase = body?.passphrase;
+        if (typeof passphrase !== "string") {
+          res.status(400).json({ ok: false, error: "Passphrase is required" });
+          return;
+        }
+        const result = await backup.enableEncryption(passphrase);
+        if (!result.ok) {
+          res.status(400).json(result);
+          return;
+        }
+        await backup.runBackup(true, "manual");
+        res.json({ ok: true });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+  router.post(
+    "/encryption/disable",
+    async (req, res, next) => {
+      try {
+        const body = req.body;
+        const passphrase = body?.passphrase;
+        if (typeof passphrase !== "string") {
+          res.status(400).json({ ok: false, error: "Passphrase is required" });
+          return;
+        }
+        const result = await backup.disableEncryption(passphrase);
+        if (!result.ok) {
+          res.status(401).json(result);
+          return;
+        }
+        res.json({ ok: true });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+  router.post(
+    "/encryption/unlock",
+    (req, res) => {
+      const body = req.body;
+      const passphrase = body?.passphrase;
+      if (typeof passphrase !== "string") {
+        res.status(400).json({ ok: false });
+        return;
+      }
+      const ok = backup.unlockWithPassphrase(passphrase);
+      res.status(ok ? 200 : 401).json({ ok });
+    }
+  );
+  router.post(
+    "/validate-mirror-path",
+    async (req, res, next) => {
+      try {
+        const body = req.body;
+        const rawPath = body?.path;
+        if (typeof rawPath !== "string" || rawPath.trim().length === 0) {
+          res.status(400).json({ ok: false, error: "invalid-path" });
+          return;
+        }
+        const result = await BackupService.validateCustomPath(
+          rawPath,
+          storage.getStoragePath(),
+          backup.getBackupPath()
+        );
+        res.json(result);
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+  return router;
+}
+
+// src/routes/index.ts
+function createRoutes(storage, backup) {
+  const router = (0, import_express10.Router)();
+  router.use("/customers", createCustomerRoutes(storage));
+  router.use("/documents", createDocumentRoutes(storage));
+  router.use("/business", createBusinessRoutes(storage));
+  router.use("/settings", createSettingsRoutes(storage, backup));
+  router.use("/financial", createFinancialRoutes(storage));
+  router.use("/dashboard", createDashboardRoutes(storage));
+  router.use("/products", createProductRoutes(storage));
+  router.use("/backup", createBackupRoutes(storage, backup));
+  router.use("/vault", createVaultRoutes(storage, backup));
+  return router;
+}
+
+// src/services/storage.service.ts
+var import_node_path5 = require("node:path");
+var import_promises3 = require("node:fs/promises");
+var import_node_path6 = require("node:path");
+
+// src/migrations/documents/recalculate-tax.ts
+function migrateDocumentFile(file) {
+  const raw = file;
+  if (!raw || typeof raw !== "object" || !raw.document || raw.version !== "1.0.0") {
+    return { file, changed: false };
+  }
+  if (file.document.documentType === "invoice" && (file.document.status === "sent" || file.document.status === "paid")) {
+    return {
+      file: {
+        version: CURRENT_DOCUMENT_VERSION,
+        document: file.document
+      },
+      changed: true
+    };
+  }
+  const { subtotal, taxRate } = file.document;
+  const { taxAmount, total } = calculateTax(subtotal, taxRate);
+  return {
+    file: {
+      version: CURRENT_DOCUMENT_VERSION,
+      document: { ...file.document, taxAmount, total }
+    },
+    changed: true
+  };
+}
+
+// src/utils/app-config.ts
+async function readPersistedAppConfig(configPath = process.env.CRM_CONFIG_PATH) {
+  if (!configPath) return {};
+  const result = await safeReadJsonFile(configPath);
+  if (!result.success || typeof result.data !== "object") {
+    return {};
+  }
+  return result.data;
+}
+async function updatePersistedAppConfig(patch, configPath = process.env.CRM_CONFIG_PATH) {
+  if (!configPath) return;
+  const current = await readPersistedAppConfig(configPath);
+  await writeJsonFile(configPath, { ...current, ...patch });
+}
+
 // src/services/storage.service.ts
 var StorageService = class {
   constructor(storagePath) {
     this.storagePath = storagePath;
-    this.databasePath = (0, import_node_path4.join)(storagePath, "database.json");
-    this.offersPath = (0, import_node_path4.join)(storagePath, "offers");
-    this.invoicesPath = (0, import_node_path4.join)(storagePath, "invoices");
+    this.databasePath = (0, import_node_path5.join)(storagePath, "database.json");
+    this.offersPath = (0, import_node_path5.join)(storagePath, "offers");
+    this.invoicesPath = (0, import_node_path5.join)(storagePath, "invoices");
   }
   databasePath;
   offersPath;
   invoicesPath;
   database = null;
+  writeQueue = Promise.resolve();
+  recoveryNotice = null;
+  /**
+   * Serialize critical read-modify-write operations in-process
+   */
+  async withLock(fn) {
+    const previous = this.writeQueue;
+    let release;
+    this.writeQueue = new Promise((res) => {
+      release = res;
+    });
+    await previous;
+    try {
+      return await fn();
+    } finally {
+      release();
+    }
+  }
+  getRecoveryNotice() {
+    return this.recoveryNotice;
+  }
+  clearRecoveryNotice() {
+    this.recoveryNotice = null;
+  }
+  assertContainedPath(basePath, targetPath) {
+    const resolvedBase = (0, import_node_path5.resolve)(basePath);
+    const resolvedTarget = (0, import_node_path5.resolve)(targetPath);
+    const isWin = process.platform === "win32";
+    const baseCheck = isWin ? resolvedBase.toLowerCase() : resolvedBase;
+    const targetCheck = isWin ? resolvedTarget.toLowerCase() : resolvedTarget;
+    if (!targetCheck.startsWith(baseCheck + import_node_path5.sep)) {
+      throw new Error(`Refusing path outside storage directory: ${targetPath}`);
+    }
+  }
   /**
    * Initialize storage - create directories and load/create database
    */
-  async initialize() {
-    await (0, import_promises2.mkdir)(this.storagePath, { recursive: true });
-    await (0, import_promises2.mkdir)(this.offersPath, { recursive: true });
-    await (0, import_promises2.mkdir)(this.invoicesPath, { recursive: true });
+  async initialize(hooks) {
+    await (0, import_promises3.mkdir)(this.storagePath, { recursive: true });
+    await (0, import_promises3.mkdir)(this.offersPath, { recursive: true });
+    await (0, import_promises3.mkdir)(this.invoicesPath, { recursive: true });
     if (fileExists(this.databasePath)) {
       const result = await safeReadJsonFile(this.databasePath);
       if (result.success) {
-        this.database = result.data;
+        assertCompatibleDatabaseVersion(result.data.version);
+        if (needsMigration(result.data.version)) {
+          console.log(`Database version ${result.data.version} requires migration`);
+          const preMigPath = (0, import_node_path5.join)(
+            this.storagePath,
+            `database.json.pre-migration.${result.data.version}.bak`
+          );
+          await writeJsonFile(preMigPath, result.data);
+          await hooks?.onBeforeMigration?.();
+          this.database = runMigrations(result.data);
+          await this.saveDatabase();
+        } else {
+          this.database = result.data;
+        }
       } else {
         console.error("Failed to load database:", result.error);
-        throw new Error("Failed to load database");
+        const corruptBackupPath = (0, import_node_path5.join)(
+          this.storagePath,
+          `database.json.corrupt.${Date.now()}`
+        );
+        try {
+          await (0, import_promises3.rename)(this.databasePath, corruptBackupPath);
+        } catch {
+        }
+        const recovered = await hooks?.onCorruptDatabase?.(corruptBackupPath) ?? false;
+        if (recovered) {
+          const retry = await safeReadJsonFile(this.databasePath);
+          if (retry.success) {
+            assertCompatibleDatabaseVersion(retry.data.version);
+            this.database = needsMigration(retry.data.version) ? runMigrations(retry.data) : retry.data;
+            this.recoveryNotice = "Database was corrupted and automatically restored from the latest verified Vault snapshot.";
+          } else {
+            throw new Error("Failed to load database after Vault recovery");
+          }
+        } else {
+          throw new Error(`Failed to load database: ${result.error.message}`);
+        }
       }
     } else {
-      this.database = {
-        ...EMPTY_DATABASE,
-        version: CURRENT_DATABASE_VERSION,
-        settings: {
-          ...EMPTY_DATABASE.settings,
-          updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-        }
-      };
+      this.database = createEmptyDatabase();
       await this.saveDatabase();
+    }
+    await this.migrateDocumentFiles();
+  }
+  /**
+   * Reload database from disk (used after Vault restore)
+   */
+  async reloadFromDisk() {
+    const result = await safeReadJsonFile(this.databasePath);
+    if (!result.success) {
+      throw new Error(`Failed to reload database: ${result.error.message}`);
+    }
+    assertCompatibleDatabaseVersion(result.data.version);
+    if (needsMigration(result.data.version)) {
+      this.database = runMigrations(result.data);
+      await this.saveDatabase();
+    } else {
+      this.database = result.data;
+    }
+  }
+  async migrateDocumentFiles() {
+    let scanned = 0;
+    let migrated = 0;
+    let failed = 0;
+    for (const basePath of [this.offersPath, this.invoicesPath]) {
+      const years = await listSubdirectories(basePath);
+      for (const year of years) {
+        const files = await listJsonFiles((0, import_node_path5.join)(basePath, year));
+        for (const filePath of files) {
+          scanned++;
+          try {
+            const result = await safeReadJsonFile(filePath);
+            if (!result.success) {
+              failed++;
+              console.warn(`[document migration] Skipping unreadable file ${filePath}: ${result.error.message}`);
+              continue;
+            }
+            const { file: migratedFile, changed } = migrateDocumentFile(result.data);
+            if (changed) {
+              await writeJsonFile(filePath, migratedFile);
+              migrated++;
+            }
+          } catch (err) {
+            failed++;
+            console.error(`[document migration] Failed to migrate ${filePath}:`, err);
+          }
+        }
+      }
+    }
+    if (migrated > 0 || failed > 0) {
+      console.log(`[document migration] Scanned: ${scanned}, Migrated: ${migrated}, Failed: ${failed}`);
     }
   }
   /**
@@ -26119,14 +28364,22 @@ var StorageService = class {
     await writeJsonFile(this.databasePath, this.database);
   }
   /**
-   * Update database and save
+   * Update database atomically with in-memory rollback on disk failure
    */
   async updateDatabase(updater) {
-    if (!this.database) {
-      throw new Error("Storage not initialized");
-    }
-    updater(this.database);
-    await this.saveDatabase();
+    await this.withLock(async () => {
+      if (!this.database) {
+        throw new Error("Storage not initialized");
+      }
+      const snapshot = structuredClone(this.database);
+      try {
+        updater(this.database);
+        await this.saveDatabase();
+      } catch (err) {
+        this.database = snapshot;
+        throw err;
+      }
+    });
   }
   // ============================================================
   // Document File Operations
@@ -26135,49 +28388,77 @@ var StorageService = class {
    * Get the file path for a document
    */
   getDocumentPath(documentType, year, documentNumber) {
+    const validation = validateDocumentNumber(documentNumber);
+    if (!validation.valid) {
+      throw new Error(validation.error ?? "Invalid document number");
+    }
     const basePath = documentType === "offer" ? this.offersPath : this.invoicesPath;
-    return (0, import_node_path4.join)(basePath, year, `${documentNumber}.json`);
+    const targetPath = (0, import_node_path5.join)(basePath, year, `${documentNumber}.json`);
+    this.assertContainedPath(basePath, targetPath);
+    return targetPath;
   }
   /**
    * Save a document to disk
    */
   async saveDocument(document2) {
-    const year = new Date(document2.createdAt).getFullYear().toString();
+    const validation = validateDocumentNumber(document2.documentNumber);
+    if (!validation.valid) {
+      throw new Error(validation.error ?? "Invalid document number");
+    }
+    const year = new Date(document2.createdAt).getUTCFullYear().toString();
     const basePath = document2.documentType === "offer" ? this.offersPath : this.invoicesPath;
-    const yearPath = (0, import_node_path4.join)(basePath, year);
-    await (0, import_promises2.mkdir)(yearPath, { recursive: true });
-    const filePath = (0, import_node_path4.join)(yearPath, `${document2.documentNumber}.json`);
+    const yearPath = (0, import_node_path5.join)(basePath, year);
+    const filePath = (0, import_node_path5.join)(yearPath, `${document2.documentNumber}.json`);
+    this.assertContainedPath(basePath, filePath);
+    await (0, import_promises3.mkdir)(yearPath, { recursive: true });
     const fileData = createDocumentFile(document2);
     await writeJsonFile(filePath, fileData);
+  }
+  /**
+   * Find the exact disk path of a document by ID
+   */
+  async findDocumentPathById(documentType, documentId) {
+    const basePath = documentType === "offer" ? this.offersPath : this.invoicesPath;
+    const years = await listSubdirectories(basePath);
+    for (const year of years) {
+      const files = await listJsonFiles((0, import_node_path5.join)(basePath, year));
+      for (const filePath of files) {
+        const result = await safeReadJsonFile(filePath);
+        if (!result.success) {
+          console.warn(`[storage] Failed to read document file ${filePath}: ${result.error.message}`);
+          continue;
+        }
+        const doc = result.data.document;
+        if (doc && typeof doc.id === "string" && doc.id === documentId) {
+          return { document: doc, filePath };
+        }
+      }
+    }
+    return null;
   }
   /**
    * Load a document from disk by searching all year directories
    */
   async loadDocument(documentType, documentId) {
-    const basePath = documentType === "offer" ? this.offersPath : this.invoicesPath;
-    const years = await listSubdirectories(basePath);
-    for (const year of years) {
-      const files = await listJsonFiles((0, import_node_path4.join)(basePath, year));
-      for (const filePath of files) {
-        const result = await safeReadJsonFile(filePath);
-        if (result.success && result.data.document.id === documentId) {
-          return result.data.document;
-        }
-      }
-    }
-    return null;
+    const found = await this.findDocumentPathById(documentType, documentId);
+    return found?.document ?? null;
   }
   /**
    * Load a document by document number
    */
   async loadDocumentByNumber(documentType, documentNumber) {
+    const validation = validateDocumentNumber(documentNumber);
+    if (!validation.valid) {
+      return null;
+    }
     const basePath = documentType === "offer" ? this.offersPath : this.invoicesPath;
     const years = await listSubdirectories(basePath);
     for (const year of years) {
-      const filePath = (0, import_node_path4.join)(basePath, year, `${documentNumber}.json`);
+      const filePath = (0, import_node_path5.join)(basePath, year, `${documentNumber}.json`);
+      this.assertContainedPath(basePath, filePath);
       if (fileExists(filePath)) {
         const result = await safeReadJsonFile(filePath);
-        if (result.success) {
+        if (result.success && result.data.document) {
           return result.data.document;
         }
       }
@@ -26185,17 +28466,40 @@ var StorageService = class {
     return null;
   }
   /**
-   * Delete a document file
+   * Check whether a document number already exists for a given document type
    */
-  async deleteDocument(document2) {
-    const year = new Date(document2.createdAt).getFullYear().toString();
-    const basePath = document2.documentType === "offer" ? this.offersPath : this.invoicesPath;
-    const filePath = (0, import_node_path4.join)(basePath, year, `${document2.documentNumber}.json`);
-    const { unlink } = await import("node:fs/promises");
-    await unlink(filePath);
+  async documentNumberExists(documentType, documentNumber, excludeId) {
+    const existing = await this.loadDocumentByNumber(documentType, documentNumber);
+    if (!existing) return false;
+    return excludeId ? existing.id !== excludeId : true;
   }
   /**
-   * List all documents of a type (returns summaries, not full documents)
+   * Delete a document file by ID lookup (fallback to UTC year path)
+   */
+  async deleteDocument(document2) {
+    const found = await this.findDocumentPathById(document2.documentType, document2.id);
+    if (found) {
+      await (0, import_promises3.unlink)(found.filePath);
+      return;
+    }
+    const year = new Date(document2.createdAt).getUTCFullYear().toString();
+    const basePath = document2.documentType === "offer" ? this.offersPath : this.invoicesPath;
+    const filePath = (0, import_node_path5.join)(basePath, year, `${document2.documentNumber}.json`);
+    this.assertContainedPath(basePath, filePath);
+    await (0, import_promises3.unlink)(filePath);
+  }
+  /**
+   * Delete a specific document file path safely inside storage
+   */
+  async deleteDocumentFile(documentType, filePath) {
+    const basePath = documentType === "offer" ? this.offersPath : this.invoicesPath;
+    this.assertContainedPath(basePath, filePath);
+    if (fileExists(filePath)) {
+      await (0, import_promises3.unlink)(filePath);
+    }
+  }
+  /**
+   * List all documents of a type
    */
   async listDocuments(documentType) {
     const documents = [];
@@ -26204,12 +28508,19 @@ var StorageService = class {
       const basePath = type === "offer" ? this.offersPath : this.invoicesPath;
       const years = await listSubdirectories(basePath);
       for (const year of years) {
-        const files = await listJsonFiles((0, import_node_path4.join)(basePath, year));
+        const files = await listJsonFiles((0, import_node_path5.join)(basePath, year));
         for (const filePath of files) {
           const result = await safeReadJsonFile(filePath);
-          if (result.success) {
-            documents.push(result.data.document);
+          if (!result.success) {
+            console.warn(`[storage] Skipping unreadable document ${filePath}: ${result.error.message}`);
+            continue;
           }
+          const doc = result.data.document;
+          if (!doc || typeof doc.createdAt !== "string") {
+            console.warn(`[storage] Skipping malformed document wrapper in ${filePath}`);
+            continue;
+          }
+          documents.push(doc);
         }
       }
     }
@@ -26222,128 +28533,291 @@ var StorageService = class {
     return this.storagePath;
   }
   /**
-   * Migrate all data to a new storage path
-   * 
-   * @param newPath The new directory to store data in
-   * @param deleteOld Whether to delete the old data after successful migration
-   * @returns The new storage path on success
+   * Check whether a target path (or its nearest existing ancestor) is writable
+   */
+  async checkPathWritable(targetPath) {
+    const resolved = (0, import_node_path5.resolve)(targetPath);
+    if (fileExists(resolved)) {
+      await (0, import_promises3.access)(resolved, import_promises3.constants.W_OK);
+      return;
+    }
+    let ancestor = (0, import_node_path6.dirname)(resolved);
+    while (ancestor !== (0, import_node_path6.dirname)(ancestor)) {
+      if (fileExists(ancestor)) {
+        await (0, import_promises3.access)(ancestor, import_promises3.constants.W_OK);
+        return;
+      }
+      ancestor = (0, import_node_path6.dirname)(ancestor);
+    }
+    throw new Error(`Destination path is not writable: ${targetPath}`);
+  }
+  /**
+   * Migrate all data to a new storage path safely and persist across restarts
    */
   async migrateToNewPath(newPath, deleteOld = false) {
-    if (newPath === this.storagePath) {
-      throw new Error("New path is the same as current path");
-    }
-    const oldStoragePath = this.storagePath;
-    const newDatabasePath = (0, import_node_path4.join)(newPath, "database.json");
-    const newOffersPath = (0, import_node_path4.join)(newPath, "offers");
-    const newInvoicesPath = (0, import_node_path4.join)(newPath, "invoices");
-    await (0, import_promises2.mkdir)(newPath, { recursive: true });
-    await (0, import_promises2.mkdir)(newOffersPath, { recursive: true });
-    await (0, import_promises2.mkdir)(newInvoicesPath, { recursive: true });
-    if (fileExists(this.databasePath)) {
-      await (0, import_promises2.cp)(this.databasePath, newDatabasePath);
-    }
-    if (fileExists(this.offersPath)) {
-      await (0, import_promises2.cp)(this.offersPath, newOffersPath, { recursive: true });
-    }
-    if (fileExists(this.invoicesPath)) {
-      await (0, import_promises2.cp)(this.invoicesPath, newInvoicesPath, { recursive: true });
-    }
-    this.storagePath = newPath;
-    this.databasePath = newDatabasePath;
-    this.offersPath = newOffersPath;
-    this.invoicesPath = newInvoicesPath;
-    if (deleteOld) {
-      try {
-        await (0, import_promises2.rm)(oldStoragePath, { recursive: true, force: true });
-      } catch (e) {
-        console.warn("Failed to delete old storage path:", e);
+    return this.withLock(async () => {
+      const resolvedOld = (0, import_node_path5.resolve)(this.storagePath);
+      const resolvedNew = (0, import_node_path5.resolve)(newPath);
+      const isWin = process.platform === "win32";
+      const oldCmp = isWin ? resolvedOld.toLowerCase() : resolvedOld;
+      const newCmp = isWin ? resolvedNew.toLowerCase() : resolvedNew;
+      if (newCmp === oldCmp) {
+        throw new Error("New path is the same as current path");
       }
-    }
-    return newPath;
+      if (newCmp.startsWith(oldCmp + import_node_path5.sep)) {
+        throw new Error("New path cannot be inside the current storage directory");
+      }
+      if (oldCmp.startsWith(newCmp + import_node_path5.sep)) {
+        throw new Error("New path cannot be a parent of the current storage directory");
+      }
+      await this.checkPathWritable(resolvedNew);
+      const oldStoragePath = this.storagePath;
+      const newDatabasePath = (0, import_node_path5.join)(resolvedNew, "database.json");
+      const newOffersPath = (0, import_node_path5.join)(resolvedNew, "offers");
+      const newInvoicesPath = (0, import_node_path5.join)(resolvedNew, "invoices");
+      await (0, import_promises3.mkdir)(resolvedNew, { recursive: true });
+      await (0, import_promises3.mkdir)(newOffersPath, { recursive: true });
+      await (0, import_promises3.mkdir)(newInvoicesPath, { recursive: true });
+      if (fileExists(this.databasePath)) {
+        await (0, import_promises3.cp)(this.databasePath, newDatabasePath);
+      }
+      if (fileExists(this.offersPath)) {
+        await (0, import_promises3.cp)(this.offersPath, newOffersPath, { recursive: true });
+      }
+      if (fileExists(this.invoicesPath)) {
+        await (0, import_promises3.cp)(this.invoicesPath, newInvoicesPath, { recursive: true });
+      }
+      const oldBackupsPath = (0, import_node_path5.join)(oldStoragePath, "backups");
+      if (fileExists(oldBackupsPath)) {
+        await (0, import_promises3.cp)(oldBackupsPath, (0, import_node_path5.join)(resolvedNew, "backups"), { recursive: true });
+      }
+      if (fileExists(newDatabasePath)) {
+        const verified = await safeReadJsonFile(newDatabasePath);
+        if (!verified.success) {
+          throw new Error(`Verification of migrated database failed: ${verified.error.message}`);
+        }
+      }
+      this.storagePath = resolvedNew;
+      this.databasePath = newDatabasePath;
+      this.offersPath = newOffersPath;
+      this.invoicesPath = newInvoicesPath;
+      await updatePersistedAppConfig({ storagePath: resolvedNew });
+      if (deleteOld) {
+        try {
+          await (0, import_promises3.rm)(oldStoragePath, { recursive: true, force: true });
+        } catch (e) {
+          console.warn("Failed to delete old storage path:", e);
+        }
+      }
+      return resolvedNew;
+    });
   }
   /**
    * Reset all data - delete everything and start fresh
    */
   async resetAllData() {
-    try {
-      await (0, import_promises2.rm)(this.offersPath, { recursive: true, force: true });
-    } catch {
-    }
-    try {
-      await (0, import_promises2.rm)(this.invoicesPath, { recursive: true, force: true });
-    } catch {
-    }
-    await (0, import_promises2.mkdir)(this.offersPath, { recursive: true });
-    await (0, import_promises2.mkdir)(this.invoicesPath, { recursive: true });
-    this.database = {
-      ...EMPTY_DATABASE,
-      version: CURRENT_DATABASE_VERSION,
-      settings: {
-        ...EMPTY_DATABASE.settings,
-        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-      }
-    };
-    await this.saveDatabase();
+    await this.withLock(async () => {
+      await (0, import_promises3.rm)(this.offersPath, { recursive: true, force: true });
+      await (0, import_promises3.rm)(this.invoicesPath, { recursive: true, force: true });
+      await (0, import_promises3.mkdir)(this.offersPath, { recursive: true });
+      await (0, import_promises3.mkdir)(this.invoicesPath, { recursive: true });
+      this.database = {
+        ...createEmptyDatabase(),
+        version: CURRENT_DATABASE_VERSION
+      };
+      await this.saveDatabase();
+    });
   }
 };
 
-// src/server-entry.ts
-var server = null;
-var storageService = null;
-async function startServer(options) {
-  const { port = 3456, storagePath } = options;
-  if (server) {
-    console.log("Server already running");
-    return { port, storagePath };
+// src/index.ts
+var import_meta = {};
+function isAllowedCorsOrigin(origin) {
+  if (!origin || origin === "null") return true;
+  if (origin.startsWith("file://")) return true;
+  return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+}
+function createApp(storagePath, options = {}) {
+  const app = (0, import_express11.default)();
+  app.use(
+    (0, import_cors.default)({
+      origin: (origin, callback) => {
+        if (isAllowedCorsOrigin(origin)) {
+          callback(null, true);
+        } else {
+          callback(new Error("Not allowed by CORS"));
+        }
+      }
+    })
+  );
+  app.use(import_express11.default.json({ limit: "5mb" }));
+  const authToken = options.authToken ?? process.env.CRM_AUTH_TOKEN;
+  if (authToken) {
+    app.use("/api", (req, res, next) => {
+      if (req.header("X-CRM-Token") !== authToken) {
+        res.status(401).json({
+          statusCode: 401,
+          message: "Unauthorized",
+          error: "Unauthorized"
+        });
+        return;
+      }
+      next();
+    });
   }
-  const app = (0, import_express8.default)();
-  app.use((0, import_cors.default)());
-  app.use(import_express8.default.json());
-  storageService = new StorageService(storagePath);
-  app.use("/api", createRoutes(storageService));
+  const storageService = new StorageService(storagePath);
+  const backupService = new BackupService(storageService, {
+    defaultVaultPath: options.defaultVaultPath,
+    appVersion: options.appVersion
+  });
+  app.use("/api", createRoutes(storageService, backupService));
   app.get("/health", (_req, res) => {
     res.json({ status: "ok", timestamp: (/* @__PURE__ */ new Date()).toISOString() });
   });
+  app.use("/api", (_req, res) => {
+    res.status(404).json({
+      statusCode: 404,
+      message: "Endpoint not found",
+      error: "NotFound"
+    });
+  });
   app.use(errorHandler);
-  await storageService.initialize();
+  app.storageService = storageService;
+  app.backupService = backupService;
+  return app;
+}
+async function initializeServices(app) {
+  await app.storageService.initialize({
+    onBeforeMigration: async () => {
+      await app.backupService.runBackup(true, "pre-migration").catch(() => void 0);
+    },
+    onCorruptDatabase: async () => {
+      return app.backupService.recoverCorruptDatabase();
+    }
+  });
+  app.backupService.start();
+}
+async function start() {
+  const port = process.env.PORT ? parseInt(process.env.PORT, 10) : 3456;
+  const storagePath = process.env.CRM_STORAGE_PATH ?? process.env.STORAGE_PATH ?? "./data";
+  const app = createApp(storagePath);
+  try {
+    await initializeServices(app);
+    const server2 = app.listen(port, "127.0.0.1", () => {
+      console.log(`\u{1F680} CRM Backend running on http://127.0.0.1:${port}`);
+      console.log(`\u{1F4C1} Storage path: ${storagePath}`);
+    });
+    const shutdown = async () => {
+      app.backupService.stop();
+      await app.backupService.waitForIdle(15e3);
+      server2.close(() => process.exit(0));
+      server2.closeIdleConnections();
+    };
+    process.on("SIGINT", () => void shutdown());
+    process.on("SIGTERM", () => void shutdown());
+  } catch (error) {
+    console.error("Failed to start server:", error);
+    process.exit(1);
+  }
+}
+var isMainModule = typeof import_meta !== "undefined" && typeof import_meta.url === "string" && import_meta.url.startsWith("file://") && Boolean(process.argv[1]) && (0, import_node_url.fileURLToPath)(import_meta.url) === (0, import_node_path7.resolve)(process.argv[1]);
+if (isMainModule) {
+  void start();
+}
+
+// src/server-entry.ts
+var server = null;
+var activeApp = null;
+var activePort = null;
+var activeStoragePath = null;
+var isShuttingDown = false;
+async function startServer(options) {
+  const { port = 3456 } = options;
+  if (server && activePort !== null && activeStoragePath !== null) {
+    console.log("Server already running");
+    return { port: activePort, storagePath: activeStoragePath };
+  }
+  const persisted = await readPersistedAppConfig();
+  const storagePath = persisted.storagePath ?? options.storagePath;
+  const app = createApp(storagePath);
+  activeApp = app;
+  activeStoragePath = storagePath;
   const tryListen = (tryPort, maxRetries) => {
-    return new Promise((resolve, reject) => {
-      server = app.listen(tryPort, () => {
-        console.log(`\u{1F680} CRM Backend running on http://localhost:${tryPort}`);
-        console.log(`\u{1F4C1} Storage path: ${storagePath}`);
-        resolve({ port: tryPort, storagePath });
-      });
-      server.on("error", (err) => {
+    return new Promise((resolve4, reject) => {
+      const candidate = app.listen(tryPort, "127.0.0.1");
+      const onError = (err) => {
         if (err.code === "EADDRINUSE" && maxRetries > 0) {
           console.log(`Port ${tryPort} is in use, trying ${tryPort + 1}...`);
-          server = null;
-          tryListen(tryPort + 1, maxRetries - 1).then(resolve).catch(reject);
+          candidate.close();
+          tryListen(tryPort + 1, maxRetries - 1).then(resolve4).catch(reject);
         } else {
           reject(err);
         }
+      };
+      candidate.once("error", onError);
+      candidate.once("listening", () => {
+        candidate.removeListener("error", onError);
+        server = candidate;
+        activePort = tryPort;
+        console.log(`\u{1F680} CRM Backend running on http://127.0.0.1:${tryPort}`);
+        console.log(`\u{1F4C1} Storage path: ${storagePath}`);
+        resolve4({ port: tryPort, storagePath });
       });
     });
   };
-  return tryListen(port, 10);
+  await initializeServices(app);
+  try {
+    return await tryListen(port, 10);
+  } catch (err) {
+    app.backupService.stop();
+    throw err;
+  }
 }
 async function stopServer() {
-  return new Promise((resolve) => {
-    if (server) {
-      server.close(() => {
-        console.log("\u{1F6D1} CRM Backend stopped");
-        server = null;
-        storageService = null;
-        resolve();
-      });
-    } else {
-      resolve();
-    }
-  });
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+  try {
+    activeApp?.backupService.stop();
+    await activeApp?.backupService.waitForIdle(15e3);
+    await new Promise((resolve4) => {
+      if (server) {
+        server.close(() => {
+          console.log("\u{1F6D1} CRM Backend stopped");
+          server = null;
+          activePort = null;
+          activeApp = null;
+          resolve4();
+        });
+        server.closeIdleConnections();
+        setTimeout(() => {
+          server?.closeAllConnections();
+          resolve4();
+        }, 3e3).unref();
+      } else {
+        activeApp = null;
+        resolve4();
+      }
+    });
+  } finally {
+    isShuttingDown = false;
+  }
 }
-var isMainModule = require.main === module || process.argv[1]?.endsWith("server.cjs");
-if (isMainModule) {
+var isMainModule2 = typeof require !== "undefined" && typeof module !== "undefined" && (require.main === module || Boolean(process.argv[1]?.endsWith("server.cjs")));
+if (isMainModule2) {
   const storagePath = process.env.CRM_STORAGE_PATH || "./data";
   const port = process.env.PORT ? parseInt(process.env.PORT, 10) : 3456;
+  process.on("uncaughtException", (err) => {
+    console.error("[Backend] Uncaught exception:", err);
+  });
+  process.on("unhandledRejection", (reason) => {
+    console.error("[Backend] Unhandled rejection:", reason);
+  });
+  process.on("SIGINT", () => {
+    void stopServer().then(() => process.exit(0));
+  });
+  process.on("SIGTERM", () => {
+    void stopServer().then(() => process.exit(0));
+  });
   startServer({ storagePath, port }).catch((err) => {
     console.error("Failed to start server:", err);
     process.exit(1);
