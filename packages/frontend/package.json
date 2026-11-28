@@ -25,7 +25,6 @@
     "electron:build:win": "npm run build:all && electron-builder --win --publish never",
     "electron:build:linux": "npm run build:all && electron-builder --linux --publish never",
     "electron:publish": "npm run build:all && electron-builder --publish always",
-    "postinstall": "electron-builder install-app-deps",
     "test": "vitest",
     "test:run": "vitest run"
   },
