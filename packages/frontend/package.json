@@ -60,6 +60,7 @@
     "productName": "Simpel CRM",
     "artifactName": "Simpel-CRM-${version}-${os}-${arch}.${ext}",
     "icon": "build/icon.png",
+    "npmRebuild": false,
     "directories": {
       "output": "release"
     },
