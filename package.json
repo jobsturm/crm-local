@@ -22,7 +22,7 @@
     "format:check": "prettier --check \"packages/*/src/**/*.{ts,vue}\"",
     "typecheck": "tsc --noEmit -p packages/shared/tsconfig.json && tsc --noEmit -p packages/backend/tsconfig.json && vue-tsc --noEmit -p packages/frontend/tsconfig.json",
     "generate-test-data": "npm run generate-test-data --workspace=@crm-local/backend",
-    "prepare": "husky"
+    "prepare": "husky || true"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",
