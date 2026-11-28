@@ -15,6 +15,7 @@ import { createFinancialRoutes } from './financial.routes.js';
 import { createDashboardRoutes } from './dashboard.routes.js';
 import { createProductRoutes } from './product.routes.js';
 import { createBackupRoutes } from './backup.routes.js';
+import { createVaultRoutes } from './vault.routes.js';
 
 export function createRoutes(storage: StorageService, backup: BackupService): Router {
   const router = Router();
@@ -22,11 +23,12 @@ export function createRoutes(storage: StorageService, backup: BackupService): Ro
   router.use('/customers', createCustomerRoutes(storage));
   router.use('/documents', createDocumentRoutes(storage));
   router.use('/business', createBusinessRoutes(storage));
-  router.use('/settings', createSettingsRoutes(storage));
+  router.use('/settings', createSettingsRoutes(storage, backup));
   router.use('/financial', createFinancialRoutes(storage));
   router.use('/dashboard', createDashboardRoutes(storage));
   router.use('/products', createProductRoutes(storage));
   router.use('/backup', createBackupRoutes(storage, backup));
+  router.use('/vault', createVaultRoutes(storage, backup));
 
   return router;
 }

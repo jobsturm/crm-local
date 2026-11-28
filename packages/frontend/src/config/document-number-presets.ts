@@ -77,7 +77,9 @@ export function getPresetById(id: string): DocumentNumberPreset | undefined {
 /** Find which preset matches a given format (or 'custom' if none match) */
 export function getPresetForFormat(format: string): DocumentNumberPreset {
   const preset = DOCUMENT_NUMBER_PRESETS.find((p) => p.id !== 'custom' && p.format === format);
-  // The custom preset is always the last one in the array
-  const customPreset = DOCUMENT_NUMBER_PRESETS.find((p) => p.id === 'custom')!;
+  const customPreset = DOCUMENT_NUMBER_PRESETS.find((p) => p.id === 'custom');
+  if (!customPreset) {
+    throw new Error('Missing custom document number preset');
+  }
   return preset ?? customPreset;
 }

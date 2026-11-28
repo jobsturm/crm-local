@@ -50,15 +50,15 @@ export interface DocumentItemDto {
   id: string;
   description: string;
   quantity: number;
-  unitPrice: number; // in cents to avoid floating point issues
-  total: number; // quantity * unitPrice (in cents)
+  unitPrice: number; // in major currency units (e.g. euros: 1351.25)
+  total: number; // quantity * unitPrice (in major currency units)
 }
 
 /** Base document item for creation (without id and computed total) */
 export interface CreateDocumentItemDto {
   description: string;
   quantity: number;
-  unitPrice: number; // in cents
+  unitPrice: number; // in major currency units (e.g. euros: 1351.25)
 }
 
 /** Customer snapshot embedded in document (for PDF generation) */
@@ -111,7 +111,7 @@ export interface DocumentDto {
   /** Line items */
   items: DocumentItemDto[];
 
-  /** Computed totals (in cents) */
+  /** Computed totals (in major currency units, e.g. euros: 1351.25) */
   subtotal: number;
   taxRate: number; // percentage (e.g., 21 for 21%)
   taxAmount: number;

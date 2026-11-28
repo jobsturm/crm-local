@@ -5,6 +5,18 @@
 /** Quarter identifier */
 export type Quarter = 'Q1' | 'Q2' | 'Q3' | 'Q4';
 
+/** Date range preset for financial overview */
+export type DatePreset = 'Q1' | 'Q2' | 'Q3' | 'Q4' | 'thisYear' | 'yearToDate' | 'allTime' | 'custom';
+
+/** Request parameters for financial overview */
+export interface FinancialOverviewParamsDto {
+  year?: number;
+  quarter?: Quarter;
+  preset?: DatePreset;
+  startDate?: string;
+  endDate?: string;
+}
+
 /** Time granularity for chart data */
 export type TimeGranularity = 'day' | 'week' | 'month';
 

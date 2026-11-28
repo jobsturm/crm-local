@@ -1,4 +1,4 @@
-import { ref, computed, type Ref } from 'vue';
+import { ref, computed, type Ref, type ComputedRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { UpdateBusinessDto, UpdateSettingsDto, DocumentLabelsDto } from '@crm-local/shared';
 import { useSettingsStore } from '@/stores/settings';
@@ -69,11 +69,22 @@ export interface FieldConfig {
   isNumber?: boolean;
 }
 
+export interface UsePdfPreviewReturn {
+  previewDocType: Ref<'offer' | 'invoice'>;
+  previewDocTypeOptions: ComputedRef<SelectOption[]>;
+  previewMode: Ref<'edit' | 'view'>;
+  previewHTML: ComputedRef<string>;
+  previewDataUrl: ComputedRef<string>;
+  activeTab: Ref<string>;
+  fieldInfo: ComputedRef<Record<string, FieldConfig>>;
+  handleIframeMessage: (event: MessageEvent) => void;
+}
+
 export function usePdfPreview(
   businessForm: Ref<UpdateBusinessDto>,
   settingsForm: Ref<UpdateSettingsDto>,
   labelsForm: Ref<Partial<DocumentLabelsDto>>
-) {
+): UsePdfPreviewReturn {
   const { t } = useI18n();
   const store = useSettingsStore();
 
@@ -124,29 +135,29 @@ export function usePdfPreview(
   const fieldInfo = computed<Record<string, FieldConfig>>(() => ({
     // Business Info fields
     'business.name': {
-      getValue: () => businessForm.value.name ?? '',
-      setValue: (v) => (businessForm.value.name = v),
+      getValue: (): string => businessForm.value.name ?? '',
+      setValue: (v: string): void => { businessForm.value.name = v; },
       label: 'Company Name',
       tab: 'business',
       inputId: FieldId.BUSINESS_NAME,
     },
     'business.email': {
-      getValue: () => businessForm.value.email ?? '',
-      setValue: (v) => (businessForm.value.email = v),
+      getValue: (): string => businessForm.value.email ?? '',
+      setValue: (v: string): void => { businessForm.value.email = v; },
       label: 'Email',
       tab: 'business',
       inputId: FieldId.BUSINESS_EMAIL,
     },
     'business.phone': {
-      getValue: () => businessForm.value.phone ?? '',
-      setValue: (v) => (businessForm.value.phone = v),
+      getValue: (): string => businessForm.value.phone ?? '',
+      setValue: (v: string): void => { businessForm.value.phone = v; },
       label: 'Phone',
       tab: 'business',
       inputId: FieldId.BUSINESS_PHONE,
     },
     'business.address.street': {
-      getValue: () => businessForm.value.address?.street ?? '',
-      setValue: (v) => {
+      getValue: (): string => businessForm.value.address?.street ?? '',
+      setValue: (v: string): void => {
         if (businessForm.value.address) businessForm.value.address.street = v;
       },
       label: 'Street',
@@ -154,8 +165,8 @@ export function usePdfPreview(
       inputId: FieldId.BUSINESS_STREET,
     },
     'business.address.postalCode': {
-      getValue: () => businessForm.value.address?.postalCode ?? '',
-      setValue: (v) => {
+      getValue: (): string => businessForm.value.address?.postalCode ?? '',
+      setValue: (v: string): void => {
         if (businessForm.value.address) businessForm.value.address.postalCode = v;
       },
       label: 'Postal Code',
@@ -163,8 +174,8 @@ export function usePdfPreview(
       inputId: FieldId.BUSINESS_POSTAL_CODE,
     },
     'business.address.city': {
-      getValue: () => businessForm.value.address?.city ?? '',
-      setValue: (v) => {
+      getValue: (): string => businessForm.value.address?.city ?? '',
+      setValue: (v: string): void => {
         if (businessForm.value.address) businessForm.value.address.city = v;
       },
       label: 'City',
@@ -172,22 +183,22 @@ export function usePdfPreview(
       inputId: FieldId.BUSINESS_CITY,
     },
     'business.taxId': {
-      getValue: () => businessForm.value.taxId ?? '',
-      setValue: (v) => (businessForm.value.taxId = v),
+      getValue: (): string => businessForm.value.taxId ?? '',
+      setValue: (v: string): void => { businessForm.value.taxId = v; },
       label: 'Tax ID / VAT Number',
       tab: 'business',
       inputId: FieldId.BUSINESS_TAX_ID,
     },
     'business.chamberOfCommerce': {
-      getValue: () => businessForm.value.chamberOfCommerce ?? '',
-      setValue: (v) => (businessForm.value.chamberOfCommerce = v),
+      getValue: (): string => businessForm.value.chamberOfCommerce ?? '',
+      setValue: (v: string): void => { businessForm.value.chamberOfCommerce = v; },
       label: 'Chamber of Commerce',
       tab: 'business',
       inputId: FieldId.BUSINESS_COC,
     },
     'business.bankDetails.iban': {
-      getValue: () => businessForm.value.bankDetails?.iban ?? '',
-      setValue: (v) => {
+      getValue: (): string => businessForm.value.bankDetails?.iban ?? '',
+      setValue: (v: string): void => {
         if (businessForm.value.bankDetails) businessForm.value.bankDetails.iban = v;
       },
       label: 'IBAN',
@@ -196,227 +207,229 @@ export function usePdfPreview(
     },
     // Document Settings fields
     'settings.currencySymbol': {
-      getValue: () => settingsForm.value.currencySymbol ?? '',
-      setValue: (v) => (settingsForm.value.currencySymbol = v),
+      getValue: (): string => settingsForm.value.currencySymbol ?? '',
+      setValue: (v: string): void => { settingsForm.value.currencySymbol = v; },
       label: 'Currency Symbol',
       tab: 'documents',
       inputId: FieldId.SETTINGS_CURRENCY_SYMBOL,
     },
     'settings.defaultTaxRate': {
-      getValue: () => String(settingsForm.value.defaultTaxRate ?? 21),
-      setValue: (v) => (settingsForm.value.defaultTaxRate = parseFloat(v) || 21),
+      getValue: (): string => String(settingsForm.value.defaultTaxRate ?? 21),
+      setValue: (v: string): void => {
+        settingsForm.value.defaultTaxRate = parseFloat(v) || 21;
+      },
       label: 'Default Tax Rate (%)',
       tab: 'documents',
       inputId: FieldId.SETTINGS_TAX_RATE,
       isNumber: true,
     },
     'settings.offerPrefix': {
-      getValue: () => settingsForm.value.offerPrefix ?? '',
-      setValue: (v) => (settingsForm.value.offerPrefix = v),
+      getValue: (): string => settingsForm.value.offerPrefix ?? '',
+      setValue: (v: string): void => { settingsForm.value.offerPrefix = v; },
       label: 'Offer Number Prefix',
       tab: 'documents',
       inputId: FieldId.SETTINGS_OFFER_PREFIX,
     },
     'settings.invoicePrefix': {
-      getValue: () => settingsForm.value.invoicePrefix ?? '',
-      setValue: (v) => (settingsForm.value.invoicePrefix = v),
+      getValue: (): string => settingsForm.value.invoicePrefix ?? '',
+      setValue: (v: string): void => { settingsForm.value.invoicePrefix = v; },
       label: 'Invoice Number Prefix',
       tab: 'documents',
       inputId: FieldId.SETTINGS_INVOICE_PREFIX,
     },
     'settings.offerNumberFormat': {
-      getValue: () => settingsForm.value.offerNumberFormat ?? '',
-      setValue: () => {}, // Read-only, user picks from dropdown
+      getValue: (): string => settingsForm.value.offerNumberFormat ?? '',
+      setValue: (): void => {}, // Read-only, user picks from dropdown
       label: 'Offer Number Format',
       tab: 'documents',
       inputId: FieldId.SETTINGS_OFFER_FORMAT,
     },
     'settings.invoiceNumberFormat': {
-      getValue: () => settingsForm.value.invoiceNumberFormat ?? '',
-      setValue: () => {}, // Read-only, user picks from dropdown
+      getValue: (): string => settingsForm.value.invoiceNumberFormat ?? '',
+      setValue: (): void => {}, // Read-only, user picks from dropdown
       label: 'Invoice Number Format',
       tab: 'documents',
       inputId: FieldId.SETTINGS_INVOICE_FORMAT,
     },
     'settings.defaultIntroText': {
-      getValue: () => settingsForm.value.defaultIntroText ?? '',
-      setValue: (v) => (settingsForm.value.defaultIntroText = v),
+      getValue: (): string => settingsForm.value.defaultIntroText ?? '',
+      setValue: (v: string): void => { settingsForm.value.defaultIntroText = v; },
       label: 'Default Introduction Text',
       tab: 'documents',
       inputId: FieldId.SETTINGS_INTRO_TEXT,
     },
     'settings.defaultNotesText': {
-      getValue: () => settingsForm.value.defaultNotesText ?? '',
-      setValue: (v) => (settingsForm.value.defaultNotesText = v),
+      getValue: (): string => settingsForm.value.defaultNotesText ?? '',
+      setValue: (v: string): void => { settingsForm.value.defaultNotesText = v; },
       label: 'Default Notes',
       tab: 'documents',
       inputId: FieldId.SETTINGS_NOTES_TEXT,
     },
     'settings.defaultFooterText': {
-      getValue: () => settingsForm.value.defaultFooterText ?? '',
-      setValue: (v) => (settingsForm.value.defaultFooterText = v),
+      getValue: (): string => settingsForm.value.defaultFooterText ?? '',
+      setValue: (v: string): void => { settingsForm.value.defaultFooterText = v; },
       label: 'Default Footer Text',
       tab: 'documents',
       inputId: FieldId.SETTINGS_FOOTER_TEXT,
     },
     // PDF Labels
     offerTitle: {
-      getValue: () => labelsForm.value.offerTitle ?? '',
-      setValue: (v) => (labelsForm.value.offerTitle = v),
+      getValue: (): string => labelsForm.value.offerTitle ?? '',
+      setValue: (v: string): void => { labelsForm.value.offerTitle = v; },
       label: 'Offer Title',
       tab: 'labels',
       inputId: FieldId.LABEL_OFFER_TITLE,
     },
     invoiceTitle: {
-      getValue: () => labelsForm.value.invoiceTitle ?? '',
-      setValue: (v) => (labelsForm.value.invoiceTitle = v),
+      getValue: (): string => labelsForm.value.invoiceTitle ?? '',
+      setValue: (v: string): void => { labelsForm.value.invoiceTitle = v; },
       label: 'Invoice Title',
       tab: 'labels',
       inputId: FieldId.LABEL_INVOICE_TITLE,
     },
     offerNumberLabel: {
-      getValue: () => labelsForm.value.offerNumberLabel ?? '',
-      setValue: (v) => (labelsForm.value.offerNumberLabel = v),
+      getValue: (): string => labelsForm.value.offerNumberLabel ?? '',
+      setValue: (v: string): void => { labelsForm.value.offerNumberLabel = v; },
       label: 'Offer Number Label',
       tab: 'labels',
       inputId: FieldId.LABEL_OFFER_NUMBER,
     },
     invoiceNumberLabel: {
-      getValue: () => labelsForm.value.invoiceNumberLabel ?? '',
-      setValue: (v) => (labelsForm.value.invoiceNumberLabel = v),
+      getValue: (): string => labelsForm.value.invoiceNumberLabel ?? '',
+      setValue: (v: string): void => { labelsForm.value.invoiceNumberLabel = v; },
       label: 'Invoice Number Label',
       tab: 'labels',
       inputId: FieldId.LABEL_INVOICE_NUMBER,
     },
     documentDateLabel: {
-      getValue: () => labelsForm.value.documentDateLabel ?? '',
-      setValue: (v) => (labelsForm.value.documentDateLabel = v),
+      getValue: (): string => labelsForm.value.documentDateLabel ?? '',
+      setValue: (v: string): void => { labelsForm.value.documentDateLabel = v; },
       label: 'Document Date Label',
       tab: 'labels',
       inputId: FieldId.LABEL_DOCUMENT_DATE,
     },
     dueDateLabel: {
-      getValue: () => labelsForm.value.dueDateLabel ?? '',
-      setValue: (v) => (labelsForm.value.dueDateLabel = v),
+      getValue: (): string => labelsForm.value.dueDateLabel ?? '',
+      setValue: (v: string): void => { labelsForm.value.dueDateLabel = v; },
       label: 'Due Date Label',
       tab: 'labels',
       inputId: FieldId.LABEL_DUE_DATE,
     },
     customerSectionTitleOffer: {
-      getValue: () => labelsForm.value.customerSectionTitleOffer ?? '',
-      setValue: (v) => (labelsForm.value.customerSectionTitleOffer = v),
+      getValue: (): string => labelsForm.value.customerSectionTitleOffer ?? '',
+      setValue: (v: string): void => { labelsForm.value.customerSectionTitleOffer = v; },
       label: 'Customer Section (Offer)',
       tab: 'labels',
       inputId: FieldId.LABEL_CUSTOMER_SECTION_OFFER,
     },
     customerSectionTitleInvoice: {
-      getValue: () => labelsForm.value.customerSectionTitleInvoice ?? '',
-      setValue: (v) => (labelsForm.value.customerSectionTitleInvoice = v),
+      getValue: (): string => labelsForm.value.customerSectionTitleInvoice ?? '',
+      setValue: (v: string): void => { labelsForm.value.customerSectionTitleInvoice = v; },
       label: 'Customer Section (Invoice)',
       tab: 'labels',
       inputId: FieldId.LABEL_CUSTOMER_SECTION_INVOICE,
     },
     descriptionLabel: {
-      getValue: () => labelsForm.value.descriptionLabel ?? '',
-      setValue: (v) => (labelsForm.value.descriptionLabel = v),
+      getValue: (): string => labelsForm.value.descriptionLabel ?? '',
+      setValue: (v: string): void => { labelsForm.value.descriptionLabel = v; },
       label: 'Description',
       tab: 'labels',
       inputId: FieldId.LABEL_DESCRIPTION,
     },
     quantityLabel: {
-      getValue: () => labelsForm.value.quantityLabel ?? '',
-      setValue: (v) => (labelsForm.value.quantityLabel = v),
+      getValue: (): string => labelsForm.value.quantityLabel ?? '',
+      setValue: (v: string): void => { labelsForm.value.quantityLabel = v; },
       label: 'Quantity',
       tab: 'labels',
       inputId: FieldId.LABEL_QUANTITY,
     },
     unitPriceLabel: {
-      getValue: () => labelsForm.value.unitPriceLabel ?? '',
-      setValue: (v) => (labelsForm.value.unitPriceLabel = v),
+      getValue: (): string => labelsForm.value.unitPriceLabel ?? '',
+      setValue: (v: string): void => { labelsForm.value.unitPriceLabel = v; },
       label: 'Unit Price',
       tab: 'labels',
       inputId: FieldId.LABEL_UNIT_PRICE,
     },
     amountLabel: {
-      getValue: () => labelsForm.value.amountLabel ?? '',
-      setValue: (v) => (labelsForm.value.amountLabel = v),
+      getValue: (): string => labelsForm.value.amountLabel ?? '',
+      setValue: (v: string): void => { labelsForm.value.amountLabel = v; },
       label: 'Amount',
       tab: 'labels',
       inputId: FieldId.LABEL_AMOUNT,
     },
     subtotalLabel: {
-      getValue: () => labelsForm.value.subtotalLabel ?? '',
-      setValue: (v) => (labelsForm.value.subtotalLabel = v),
+      getValue: (): string => labelsForm.value.subtotalLabel ?? '',
+      setValue: (v: string): void => { labelsForm.value.subtotalLabel = v; },
       label: 'Subtotal',
       tab: 'labels',
       inputId: FieldId.LABEL_SUBTOTAL,
     },
     taxLabel: {
-      getValue: () => labelsForm.value.taxLabel ?? '',
-      setValue: (v) => (labelsForm.value.taxLabel = v),
+      getValue: (): string => labelsForm.value.taxLabel ?? '',
+      setValue: (v: string): void => { labelsForm.value.taxLabel = v; },
       label: 'Tax Label',
       tab: 'labels',
       inputId: FieldId.LABEL_TAX,
     },
     totalLabel: {
-      getValue: () => labelsForm.value.totalLabel ?? '',
-      setValue: (v) => (labelsForm.value.totalLabel = v),
+      getValue: (): string => labelsForm.value.totalLabel ?? '',
+      setValue: (v: string): void => { labelsForm.value.totalLabel = v; },
       label: 'Total',
       tab: 'labels',
       inputId: FieldId.LABEL_TOTAL,
     },
     thankYouText: {
-      getValue: () => labelsForm.value.thankYouText ?? '',
-      setValue: (v) => (labelsForm.value.thankYouText = v),
+      getValue: (): string => labelsForm.value.thankYouText ?? '',
+      setValue: (v: string): void => { labelsForm.value.thankYouText = v; },
       label: 'Thank You Text',
       tab: 'labels',
       inputId: FieldId.LABEL_THANK_YOU,
     },
     questionsTextOffer: {
-      getValue: () => labelsForm.value.questionsTextOffer ?? '',
-      setValue: (v) => (labelsForm.value.questionsTextOffer = v),
+      getValue: (): string => labelsForm.value.questionsTextOffer ?? '',
+      setValue: (v: string): void => { labelsForm.value.questionsTextOffer = v; },
       label: 'Questions Text (Offer)',
       tab: 'labels',
       inputId: FieldId.LABEL_QUESTIONS_TEXT_OFFER,
     },
     questionsTextInvoice: {
-      getValue: () => labelsForm.value.questionsTextInvoice ?? '',
-      setValue: (v) => (labelsForm.value.questionsTextInvoice = v),
+      getValue: (): string => labelsForm.value.questionsTextInvoice ?? '',
+      setValue: (v: string): void => { labelsForm.value.questionsTextInvoice = v; },
       label: 'Questions Text (Invoice)',
       tab: 'labels',
       inputId: FieldId.LABEL_QUESTIONS_TEXT_INVOICE,
     },
     telLabel: {
-      getValue: () => labelsForm.value.telLabel ?? '',
-      setValue: (v) => (labelsForm.value.telLabel = v),
+      getValue: (): string => labelsForm.value.telLabel ?? '',
+      setValue: (v: string): void => { labelsForm.value.telLabel = v; },
       label: 'Phone Label',
       tab: 'labels',
       inputId: FieldId.LABEL_TEL,
     },
     emailLabel: {
-      getValue: () => labelsForm.value.emailLabel ?? '',
-      setValue: (v) => (labelsForm.value.emailLabel = v),
+      getValue: (): string => labelsForm.value.emailLabel ?? '',
+      setValue: (v: string): void => { labelsForm.value.emailLabel = v; },
       label: 'Email Label',
       tab: 'labels',
       inputId: FieldId.LABEL_EMAIL,
     },
     kvkLabel: {
-      getValue: () => labelsForm.value.kvkLabel ?? '',
-      setValue: (v) => (labelsForm.value.kvkLabel = v),
+      getValue: (): string => labelsForm.value.kvkLabel ?? '',
+      setValue: (v: string): void => { labelsForm.value.kvkLabel = v; },
       label: 'Chamber of Commerce Label',
       tab: 'labels',
       inputId: FieldId.LABEL_KVK,
     },
     vatIdLabel: {
-      getValue: () => labelsForm.value.vatIdLabel ?? '',
-      setValue: (v) => (labelsForm.value.vatIdLabel = v),
+      getValue: (): string => labelsForm.value.vatIdLabel ?? '',
+      setValue: (v: string): void => { labelsForm.value.vatIdLabel = v; },
       label: 'VAT ID Label',
       tab: 'labels',
       inputId: FieldId.LABEL_VAT_ID,
     },
     ibanLabel: {
-      getValue: () => labelsForm.value.ibanLabel ?? '',
-      setValue: (v) => (labelsForm.value.ibanLabel = v),
+      getValue: (): string => labelsForm.value.ibanLabel ?? '',
+      setValue: (v: string): void => { labelsForm.value.ibanLabel = v; },
       label: 'IBAN Label',
       tab: 'labels',
       inputId: FieldId.LABEL_IBAN,
@@ -424,9 +437,10 @@ export function usePdfPreview(
   }));
 
   // Handle postMessage from iframe
-  function handleIframeMessage(event: MessageEvent) {
-    if (event.data?.type === 'editLabel' && event.data.field) {
-      const field = event.data.field as string;
+  function handleIframeMessage(event: MessageEvent): void {
+    const data = event.data as { type?: unknown; field?: unknown } | null | undefined;
+    if (data?.type === 'editLabel' && typeof data.field === 'string') {
+      const field = data.field;
       const info = fieldInfo.value[field];
       if (info) {
         activeTab.value = info.tab;

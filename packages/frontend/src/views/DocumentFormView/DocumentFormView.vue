@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import {
   NCard,
@@ -19,6 +19,7 @@ import {
   NAutoComplete,
   NAlert,
   useMessage,
+  useDialog,
   type FormInst,
   type FormRules,
   type SelectOption,
@@ -36,6 +37,9 @@ const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
 const message = useMessage();
+const dialog = useDialog();
+const isDirty = ref(false);
+const skipDirtyGuard = ref(false);
 
 const documentStore = useDocumentStore();
 const customerStore = useCustomerStore();
@@ -203,13 +207,16 @@ function getProductOptions(query: string): AutoCompleteOption[] {
 // When user selects a product from autocomplete, fill description AND price
 function handleProductSelect(productId: string, itemIndex: number) {
   const product = productStore.getProductById(productId);
-  if (product) {
-    formValue.value.items[itemIndex]!.description = product.description;
-    formValue.value.items[itemIndex]!.unitPrice = product.defaultPrice;
+  const targetItem = formValue.value.items[itemIndex];
+  if (product && targetItem) {
+    targetItem.description = product.description;
+    targetItem.unitPrice = product.defaultPrice;
   }
 }
 
 async function handleSubmit() {
+  if (loading.value) return;
+  loading.value = true;
   try {
     await formRef.value?.validate();
 
@@ -217,8 +224,6 @@ async function handleSubmit() {
       message.error(t('documentForm.selectCustomer'));
       return;
     }
-
-    loading.value = true;
 
     const data: CreateDocumentDto = {
       documentType: formValue.value.documentType,
@@ -228,27 +233,33 @@ async function handleSubmit() {
       documentNumber: formValue.value.documentNumber?.trim() || undefined,
       items: formValue.value.items.map((item) => ({
         description: item.description,
-        quantity: item.quantity,
-        unitPrice: item.unitPrice,
+        quantity: item.quantity ?? 0,
+        unitPrice: item.unitPrice ?? 0,
       })),
-      paymentTermDays: formValue.value.paymentTermDays,
-      taxRate: formValue.value.taxRate,
+      paymentTermDays: formValue.value.paymentTermDays ?? 0,
+      taxRate: formValue.value.taxRate ?? 0,
       introText: formValue.value.introText || undefined,
       notesText: formValue.value.notesText || undefined,
       footerText: formValue.value.footerText || undefined,
     };
 
     if (isEdit.value && documentId.value) {
-      await documentStore.updateDocument(documentId.value, {
+      const updated = await documentStore.updateDocument(documentId.value, {
         ...data,
         // For updates, only send documentNumber if it changed
         documentNumber: formValue.value.documentNumber !== originalDocument.value?.documentNumber
           ? formValue.value.documentNumber?.trim()
           : undefined,
       });
+      if (originalDocument.value) {
+        originalDocument.value.documentNumber = updated.documentNumber;
+      }
+      isDirty.value = false;
       message.success(t('documentForm.updated'));
     } else {
       const doc = await documentStore.createDocument(data);
+      isDirty.value = false;
+      skipDirtyGuard.value = true;
       message.success(t('documentForm.created', { number: doc.documentNumber }));
       void router.push(`/documents/${doc.id}`);
     }
@@ -259,15 +270,15 @@ async function handleSubmit() {
   }
 }
 
-// Watch document type to update default title
+// Watch document type to update default title (including when switching between Offer and Invoice)
 watch(
   () => formValue.value.documentType,
   (type) => {
-    if (!formValue.value.documentTitle && settingsStore.settings) {
-      formValue.value.documentTitle =
-        type === 'offer'
-          ? settingsStore.settings.labels.offerTitle
-          : settingsStore.settings.labels.invoiceTitle;
+    const labels = settingsStore.settings?.labels;
+    if (!labels) return;
+    const current = formValue.value.documentTitle?.trim();
+    if (!current || current === labels.offerTitle || current === labels.invoiceTitle) {
+      formValue.value.documentTitle = type === 'offer' ? labels.offerTitle : labels.invoiceTitle;
     }
   }
 );
@@ -316,10 +327,38 @@ async function loadData() {
         footerText: doc.footerText ?? '',
       };
     }
+    isDirty.value = false;
   } finally {
     loading.value = false;
   }
 }
+
+watch(
+  formValue,
+  () => {
+    if (!loading.value) {
+      isDirty.value = true;
+    }
+  },
+  { deep: true }
+);
+
+onBeforeRouteLeave(() => {
+  if (!isDirty.value || skipDirtyGuard.value) {
+    return true;
+  }
+  return new Promise<boolean>((resolveLeave) => {
+    dialog.warning({
+      title: t('app.unsavedChangesTitle'),
+      content: t('app.unsavedChangesContent'),
+      positiveText: t('app.leavePage'),
+      negativeText: t('cancel'),
+      onPositiveClick: () => resolveLeave(true),
+      onNegativeClick: () => resolveLeave(false),
+      onClose: () => resolveLeave(false),
+    });
+  });
+});
 
 onMounted(loadData);
 </script>

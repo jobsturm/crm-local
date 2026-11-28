@@ -1,5 +1,5 @@
 import { create } from './xml-builder';
-import type { DocumentDto, BusinessDto, SettingsDto } from '@crm-local/shared';
+import { roundCurrency, type DocumentDto, type BusinessDto, type SettingsDto } from '@crm-local/shared';
 import { toIso3166Alpha2 } from './ubl-country-codes';
 
 export interface UblValidationWarning {
@@ -30,8 +30,9 @@ export function validateForUbl(document: DocumentDto, business: BusinessDto): Ub
   return warnings;
 }
 
-const money = (cents: number): string => (cents / 100).toFixed(2);
-const isoDate = (iso: string): string => iso.slice(0, 10);
+// Amounts across the app are stored in major currency units (e.g. Euros), NOT cents
+const money = (amount: number): string => roundCurrency(amount).toFixed(2);
+const isoDate = (iso: string | undefined): string => (typeof iso === 'string' ? iso.slice(0, 10) : '');
 
 export function generateUblXml(document: DocumentDto, business: BusinessDto, settings: SettingsDto): string {
   if (document.documentType !== 'invoice') {
@@ -94,7 +95,7 @@ export function generateUblXml(document: DocumentDto, business: BusinessDto, set
   supplierParty.up().up();
 
   // Customer
-  const buyerName = document.customer.company ?? document.customer.name;
+  const buyerName = document.customer.company?.trim() || document.customer.name || '';
   const customerParty = root.ele('cac:AccountingCustomerParty').ele('cac:Party');
   customerParty.ele('cac:PartyName').ele('cbc:Name').txt(buyerName).up().up();
 
@@ -118,7 +119,7 @@ export function generateUblXml(document: DocumentDto, business: BusinessDto, set
     paymentMeans.ele('cbc:PaymentMeansCode').txt('30').up();
     const account = paymentMeans.ele('cac:PayeeFinancialAccount');
     account.ele('cbc:ID').txt(business.bankDetails.iban).up();
-    account.ele('cbc:Name').txt(business.bankDetails.accountHolder).up();
+    account.ele('cbc:Name').txt(business.bankDetails.accountHolder || business.name || '').up();
     if (business.bankDetails.bic) {
       account.ele('cac:FinancialInstitutionBranch')
         .ele('cbc:ID').txt(business.bankDetails.bic).up()
@@ -178,7 +179,7 @@ export function generateUblXml(document: DocumentDto, business: BusinessDto, set
   return root.doc().end({ prettyPrint: true });
 }
 
-export async function saveXmlFile(xml: string, fileName: string): Promise<void> {
+export async function saveXmlFile(xml: string, fileName: string): Promise<boolean> {
   if (typeof window !== 'undefined' && window.electronAPI) {
     const saveResult = await window.electronAPI.saveFileDialog({
       title: 'Save UBL XML',
@@ -186,12 +187,13 @@ export async function saveXmlFile(xml: string, fileName: string): Promise<void> 
       filters: [{ name: 'UBL XML', extensions: ['xml'] }],
     });
 
-    if (saveResult.canceled || !saveResult.filePath) return;
+    if (saveResult.canceled || !saveResult.filePath) return false;
 
     const result = await window.electronAPI.saveTextFile(xml, saveResult.filePath);
     if (!result.success) {
       throw new Error(result.error ?? 'Failed to save XML file');
     }
+    return true;
   } else {
     const blob = new Blob([xml], { type: 'application/xml' });
     const url = URL.createObjectURL(blob);
@@ -199,6 +201,7 @@ export async function saveXmlFile(xml: string, fileName: string): Promise<void> 
     a.href = url;
     a.download = fileName;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return true;
   }
 }

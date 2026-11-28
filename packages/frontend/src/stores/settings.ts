@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 import type {
   SettingsDto,
   BusinessDto,
@@ -11,11 +11,13 @@ import * as api from '@/api/client';
 export const useSettingsStore = defineStore('settings', () => {
   const settings = ref<SettingsDto | null>(null);
   const business = ref<BusinessDto | null>(null);
-  const loading = ref(false);
+  const settingsLoading = ref(false);
+  const businessLoading = ref(false);
+  const loading = computed(() => settingsLoading.value || businessLoading.value);
   const error = ref<string | null>(null);
 
   async function fetchSettings(): Promise<void> {
-    loading.value = true;
+    settingsLoading.value = true;
     error.value = null;
     try {
       settings.value = await api.getSettings();
@@ -23,7 +25,7 @@ export const useSettingsStore = defineStore('settings', () => {
       error.value = e instanceof Error ? e.message : 'Failed to fetch settings';
       throw e;
     } finally {
-      loading.value = false;
+      settingsLoading.value = false;
     }
   }
 
@@ -34,7 +36,7 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   async function fetchBusiness(): Promise<void> {
-    loading.value = true;
+    businessLoading.value = true;
     error.value = null;
     try {
       business.value = await api.getBusiness();
@@ -42,7 +44,7 @@ export const useSettingsStore = defineStore('settings', () => {
       error.value = e instanceof Error ? e.message : 'Failed to fetch business';
       throw e;
     } finally {
-      loading.value = false;
+      businessLoading.value = false;
     }
   }
 
@@ -50,6 +52,14 @@ export const useSettingsStore = defineStore('settings', () => {
     const updated = await api.updateBusiness(data);
     business.value = updated;
     return updated;
+  }
+
+  function reset(): void {
+    settings.value = null;
+    business.value = null;
+    settingsLoading.value = false;
+    businessLoading.value = false;
+    error.value = null;
   }
 
   return {
@@ -61,5 +71,6 @@ export const useSettingsStore = defineStore('settings', () => {
     updateSettings,
     fetchBusiness,
     updateBusiness,
+    reset,
   };
 });

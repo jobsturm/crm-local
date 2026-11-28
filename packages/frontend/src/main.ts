@@ -7,61 +7,56 @@ import { createI18nInstance } from './i18n';
 import * as api from './api/client';
 import type { Locale } from './i18n';
 
-/**
- * Detect system language and map to supported locale
- */
 function detectSystemLanguage(): Locale {
   if (typeof navigator === 'undefined') return 'en-US';
-  
-  // Get browser language (e.g., 'nl', 'nl-NL', 'en', 'en-US', 'en-GB')
-  const browserLang = navigator.language || (navigator as { userLanguage?: string }).userLanguage || 'en';
-  
-  // Map to supported locales
+  const browserLang =
+    navigator.language || (navigator as { userLanguage?: string }).userLanguage || 'en';
   const langLower = browserLang.toLowerCase();
-  
   if (langLower.startsWith('nl')) {
     return 'nl-NL';
   }
-  
-  // Default to English for all other languages
   return 'en-US';
 }
 
 async function initApp(): Promise<void> {
-  // Load settings to get saved language preference
-  let initialLanguage: Locale;
+  let initialLanguage: Locale = detectSystemLanguage();
   let hasStoredLanguage = false;
-  
+
   try {
     const settings = await api.getSettings();
-    // Check if there's an explicitly saved language preference
-    if (settings.language) {
-      initialLanguage = settings.language;
-      hasStoredLanguage = true;
-    } else {
-      // No saved preference, detect system language
-      initialLanguage = detectSystemLanguage();
-    }
+    initialLanguage = settings.language;
+    hasStoredLanguage = true;
   } catch {
-    // If settings can't be loaded (new user), detect system language
-    initialLanguage = detectSystemLanguage();
+    // Backend may still be starting or unavailable; App.vue handles offline UI
   }
 
-  // Create i18n with initial language
   const i18n = createI18nInstance(initialLanguage);
-
   const app = createApp(App);
+
+  app.config.errorHandler = (err, _instance, info): void => {
+    console.error(`[Vue Error] (${info}):`, err);
+  };
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('error', (event) => {
+      console.error('[Window Error]:', event.error ?? event.message);
+    });
+    window.addEventListener('unhandledrejection', (event) => {
+      console.error('[Unhandled Rejection]:', event.reason);
+    });
+  }
 
   app.use(createPinia());
   app.use(router);
   app.use(naive);
   app.use(i18n);
 
-  // Store the detected language info for onboarding
   app.provide('hasStoredLanguage', hasStoredLanguage);
   app.provide('detectedLanguage', initialLanguage);
 
   app.mount('#app');
 }
 
-void initApp();
+initApp().catch((err: unknown) => {
+  console.error('Fatal startup error:', err);
+});

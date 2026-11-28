@@ -1,0 +1,57 @@
+name: Windows Updater E2E Verification
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'verify/**'
+
+jobs:
+  windows-updater-e2e:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared package
+        run: npm run build -w @crm-local/shared
+
+      - name: Build v1 (1.4.0) Windows installers
+        run: |
+          npm run electron:build:win -w simpel-crm
+          New-Item -ItemType Directory -Force -Path e2e-artifacts\v1 | Out-Null
+          Copy-Item packages\frontend\release\*.exe e2e-artifacts\v1\
+          Copy-Item packages\frontend\release\*.blockmap e2e-artifacts\v1\
+          Copy-Item packages\frontend\release\latest.yml e2e-artifacts\v1\
+
+      - name: Build v2 (99.0.0) Windows installers
+        run: |
+          node -e "const fs=require('fs');const p='packages/frontend/package.json';const j=JSON.parse(fs.readFileSync(p,'utf8'));j.version='99.0.0';fs.writeFileSync(p,JSON.stringify(j,null,2)+'\n');"
+          Remove-Item -Recurse -Force packages\frontend\release
+          npm run electron:build:win -w simpel-crm
+          New-Item -ItemType Directory -Force -Path e2e-artifacts\v2 | Out-Null
+          Copy-Item packages\frontend\release\*.exe e2e-artifacts\v2\
+          Copy-Item packages\frontend\release\*.blockmap e2e-artifacts\v2\
+          Copy-Item packages\frontend\release\latest.yml e2e-artifacts\v2\
+
+      - name: Run Windows NSIS auto-update & Vault E2E test
+        run: node scripts/test-windows-updater.mjs e2e-artifacts/v1 e2e-artifacts/v2
+
+      - name: Upload Electron logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-e2e-logs
+          if-no-files-found: ignore
+          path: |
+            ${{ env.APPDATA }}\simpel-crm\logs\*
+            ${{ env.APPDATA }}\Simpel CRM\logs\*

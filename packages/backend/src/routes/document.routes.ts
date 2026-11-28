@@ -27,39 +27,39 @@ import type {
   CreateDocumentItemDto,
   DocumentItemDto,
   SettingsDto,
+  ConvertOfferToInvoiceDto,
 } from '@crm-local/shared';
-import { calculateTax } from '@crm-local/shared';
+import { calculateTax, roundCurrency } from '@crm-local/shared';
 import {
   formatDocumentNumber,
   buildDocumentNumberVariables,
 } from '@crm-local/shared/utils';
-import { notFound, badRequest } from '../middleware/error-handler.js';
+import { notFound, badRequest, conflict } from '../middleware/error-handler.js';
+import {
+  assertPlainObject,
+  assertDocumentItems,
+  assertSafeDocumentNumber,
+  assertValidDocumentType,
+  assertValidStatus,
+  isFiniteNumber,
+} from '../utils/validation.js';
 
 /**
  * Generate a document number using the template system
- *
- * @param settings - Current settings
- * @param isOffer - True for offers, false for invoices
- * @param date - Date to use for year/month/day variables
- * @returns Generated document number
  */
 function generateDocumentNumber(
   settings: Omit<SettingsDto, 'storagePath'>,
   isOffer: boolean,
   date: Date = new Date()
 ): string {
-  const year = date.getFullYear().toString();
+  const year = date.getUTCFullYear().toString();
 
-  // Get the appropriate settings based on document type
   const prefix = isOffer ? settings.offerPrefix : settings.invoicePrefix;
   const format = isOffer ? settings.offerNumberFormat : settings.invoiceNumberFormat;
   const globalCounter = isOffer ? settings.nextOfferNumber : settings.nextInvoiceNumber;
   const countersByYear = isOffer ? settings.offerCountersByYear : settings.invoiceCountersByYear;
 
-  // Get per-year counter (default to 1 if not set for this year)
   const yearCounter = countersByYear[year] ?? 1;
-
-  // Build variables and format the number
   const variables = buildDocumentNumberVariables(prefix, globalCounter, yearCounter, date);
   return formatDocumentNumber(format, variables);
 }
@@ -74,22 +74,19 @@ function incrementCounters(
 ): void {
   if (isOffer) {
     settings.nextOfferNumber++;
-    // Initialize year counter if needed, then increment
-    if (!settings.offerCountersByYear[year]) {
+    if (settings.offerCountersByYear[year] === undefined) {
       settings.offerCountersByYear[year] = 1;
     }
     settings.offerCountersByYear[year]++;
   } else {
     settings.nextInvoiceNumber++;
-    // Initialize year counter if needed, then increment
-    if (!settings.invoiceCountersByYear[year]) {
+    if (settings.invoiceCountersByYear[year] === undefined) {
       settings.invoiceCountersByYear[year] = 1;
     }
     settings.invoiceCountersByYear[year]++;
   }
 }
 
-// Route parameter types
 interface IdParams {
   id: string;
 }
@@ -101,7 +98,6 @@ interface DocumentQueryParams {
 export function createDocumentRoutes(storage: StorageService): Router {
   const router = Router();
 
-  // Helper to create summary from document
   function toSummary(doc: DocumentDto): DocumentSummaryDto {
     return {
       id: doc.id,
@@ -125,7 +121,11 @@ export function createDocumentRoutes(storage: StorageService): Router {
       next: NextFunction
     ): Promise<void> => {
       try {
-        const typeFilter = req.query.type;
+        const typeFilter = req.query.type as string | undefined;
+        if (typeFilter !== undefined && typeFilter !== 'offer' && typeFilter !== 'invoice') {
+          next(badRequest('Invalid document type filter'));
+          return;
+        }
         const documents = await storage.listDocuments(typeFilter);
         const summaries = documents.map(toSummary);
 
@@ -192,7 +192,6 @@ export function createDocumentRoutes(storage: StorageService): Router {
       next: NextFunction
     ): Promise<void> => {
       try {
-        // Try offers first, then invoices
         let document = await storage.loadDocument('offer', req.params.id);
         if (!document) {
           document = await storage.loadDocument('invoice', req.params.id);
@@ -219,104 +218,130 @@ export function createDocumentRoutes(storage: StorageService): Router {
       next: NextFunction
     ): Promise<void> => {
       try {
+        const raw = assertPlainObject(req.body);
+        const documentType = assertValidDocumentType(raw.documentType);
+        const validatedItems = assertDocumentItems(raw.items);
+
+        if (typeof raw.customerId !== 'string' || !raw.customerId) {
+          next(badRequest('customerId is required'));
+          return;
+        }
+        if (raw.taxRate !== undefined && (!isFiniteNumber(raw.taxRate) || raw.taxRate < 0 || raw.taxRate > 100)) {
+          next(badRequest('taxRate must be a finite number between 0 and 100'));
+          return;
+        }
+        if (raw.paymentTermDays !== undefined && (!isFiniteNumber(raw.paymentTermDays) || raw.paymentTermDays < 0 || raw.paymentTermDays > 3650)) {
+          next(badRequest('paymentTermDays must be a finite number between 0 and 3650'));
+          return;
+        }
+
         const data = req.body;
 
-        // Validate required fields
-        if (data.items.length === 0) {
-          next(badRequest('At least one item is required'));
-          return;
-        }
+        const created = await storage.withLock(async () => {
+          const db = storage.getDatabase();
+          const customer = db.customers.find((c: CustomerDto) => c.id === data.customerId);
+          if (!customer) {
+            throw notFound(`Customer not found: ${data.customerId}`);
+          }
 
-        // Get customer for snapshot
-        const db = storage.getDatabase();
-        const customer = db.customers.find((c: CustomerDto) => c.id === data.customerId);
-        if (!customer) {
-          next(notFound(`Customer not found: ${data.customerId}`));
-          return;
-        }
+          const settings = db.settings;
+          const now = new Date();
+          const year = now.getUTCFullYear().toString();
+          const isOffer = documentType === 'offer';
 
-        // Get settings for defaults
-        const settings = db.settings;
-        const now = new Date();
-        const year = now.getFullYear().toString();
+          let documentNumber: string;
+          let shouldIncrementCounters = false;
+          if (data.documentNumber !== undefined && data.documentNumber !== '') {
+            assertSafeDocumentNumber(data.documentNumber);
+            documentNumber = data.documentNumber;
+          } else {
+            documentNumber = generateDocumentNumber(settings, isOffer, now);
+            assertSafeDocumentNumber(documentNumber);
+            shouldIncrementCounters = true;
+          }
 
-        // Generate document number using template system (or use custom if provided)
-        const isOffer = data.documentType === 'offer';
-        const documentNumber = data.documentNumber || generateDocumentNumber(settings, isOffer, now);
-        const shouldIncrementCounters = !data.documentNumber; // Only increment if auto-generated
+          if (await storage.documentNumberExists(documentType, documentNumber)) {
+            throw conflict(`Document number "${documentNumber}" already exists`);
+          }
 
-        // Calculate totals
-        const items: DocumentItemDto[] = data.items.map((item: CreateDocumentItemDto) => ({
-          id: uuidv4(),
-          description: item.description,
-          quantity: item.quantity,
-          unitPrice: item.unitPrice,
-          total: item.quantity * item.unitPrice,
-        }));
+          const items: DocumentItemDto[] = validatedItems.map((item: CreateDocumentItemDto) => ({
+            id: uuidv4(),
+            description: item.description,
+            quantity: item.quantity,
+            unitPrice: item.unitPrice,
+            total: roundCurrency(item.quantity * item.unitPrice),
+          }));
 
-        const subtotal = items.reduce((sum: number, item: DocumentItemDto) => sum + item.total, 0);
-        const taxRate = data.taxRate ?? settings.defaultTaxRate;
-        const { taxAmount, total } = calculateTax(subtotal, taxRate);
+          const subtotal = roundCurrency(
+            items.reduce((sum: number, item: DocumentItemDto) => sum + item.total, 0)
+          );
+          const taxRate = data.taxRate ?? settings.defaultTaxRate;
+          const { taxAmount, total } = calculateTax(subtotal, taxRate);
 
-        // Calculate due date
-        const paymentTermDays = data.paymentTermDays ?? settings.defaultPaymentTermDays;
-        const dueDate = new Date(now.getTime() + paymentTermDays * 24 * 60 * 60 * 1000);
+          const paymentTermDays = data.paymentTermDays ?? settings.defaultPaymentTermDays;
+          const dueDate = new Date(now.getTime() + paymentTermDays * 24 * 60 * 60 * 1000);
+          const defaultTitle = isOffer ? settings.labels.offerTitle : settings.labels.invoiceTitle;
 
-        // Get default title from labels
-        const defaultTitle = isOffer ? settings.labels.offerTitle : settings.labels.invoiceTitle;
+          const initialStatus: DocumentStatus = 'draft';
+          const statusHistory: StatusLogEntryDto[] = [
+            {
+              timestamp: now.toISOString(),
+              fromStatus: null,
+              toStatus: initialStatus,
+            },
+          ];
 
-        // Create initial status log
-        const initialStatus: DocumentStatus = 'draft';
-        const statusHistory: StatusLogEntryDto[] = [
-          {
-            timestamp: now.toISOString(),
-            fromStatus: null,
-            toStatus: initialStatus,
-          },
-        ];
+          const document: DocumentDto = {
+            id: uuidv4(),
+            documentType,
+            documentTitle: data.documentTitle ?? defaultTitle,
+            documentNumber,
+            customerId: data.customerId,
+            customer: {
+              name: customer.name,
+              company: customer.company,
+              street: customer.address?.street ?? '',
+              postalCode: customer.address?.postalCode ?? '',
+              city: customer.address?.city ?? '',
+              country: customer.address?.country ?? '',
+            },
+            items,
+            subtotal,
+            taxRate,
+            taxAmount,
+            total,
+            paymentTermDays,
+            dueDate: dueDate.toISOString(),
+            introText: data.introText ?? settings.defaultIntroText,
+            notesText: data.notesText,
+            footerText: data.footerText ?? settings.defaultFooterText,
+            status: initialStatus,
+            statusHistory,
+            createdAt: now.toISOString(),
+            updatedAt: now.toISOString(),
+          };
 
-        const document: DocumentDto = {
-          id: uuidv4(),
-          documentType: data.documentType,
-          documentTitle: data.documentTitle ?? defaultTitle,
-          documentNumber,
-          customerId: data.customerId,
-          customer: {
-            name: customer.name,
-            company: customer.company,
-            street: customer.address?.street ?? '',
-            postalCode: customer.address?.postalCode ?? '',
-            city: customer.address?.city ?? '',
-            country: customer.address?.country ?? '',
-          },
-          items,
-          subtotal,
-          taxRate,
-          taxAmount,
-          total,
-          paymentTermDays,
-          dueDate: dueDate.toISOString(),
-          introText: data.introText ?? settings.defaultIntroText,
-          notesText: data.notesText,
-          footerText: data.footerText ?? settings.defaultFooterText,
-          status: initialStatus,
-          statusHistory,
-          createdAt: now.toISOString(),
-          updatedAt: now.toISOString(),
-        };
+          // Save document file
+          await storage.saveDocument(document);
 
-        // Save document file
-        await storage.saveDocument(document);
+          // Update counters in settings atomically with rollback
+          if (shouldIncrementCounters) {
+            const dbSnapshot = structuredClone(db);
+            try {
+              incrementCounters(db.settings, isOffer, year);
+              db.settings.updatedAt = now.toISOString();
+              await storage.saveDatabase();
+            } catch (err) {
+              Object.assign(db, dbSnapshot);
+              await storage.deleteDocument(document).catch(() => undefined);
+              throw err;
+            }
+          }
 
-        // Update counters in settings (only if auto-generated number was used)
-        if (shouldIncrementCounters) {
-          await storage.updateDatabase((db) => {
-            incrementCounters(db.settings, isOffer, year);
-            db.settings.updatedAt = now.toISOString();
-          });
-        }
+          return document;
+        });
 
-        res.status(201).json({ document });
+        res.status(201).json({ document: created });
       } catch (error) {
         next(error);
       }
@@ -332,115 +357,170 @@ export function createDocumentRoutes(storage: StorageService): Router {
       next: NextFunction
     ): Promise<void> => {
       try {
+        assertPlainObject(req.body);
         const data = req.body;
 
-        // Find existing document
-        let document = await storage.loadDocument('offer', req.params.id);
-        if (!document) {
-          document = await storage.loadDocument('invoice', req.params.id);
+        if (data.taxRate !== undefined && (!isFiniteNumber(data.taxRate) || data.taxRate < 0 || data.taxRate > 100)) {
+          next(badRequest('taxRate must be a finite number between 0 and 100'));
+          return;
         }
-
-        if (!document) {
-          next(notFound(`Document not found: ${req.params.id}`));
+        if (data.paymentTermDays !== undefined && (!isFiniteNumber(data.paymentTermDays) || data.paymentTermDays < 0 || data.paymentTermDays > 3650)) {
+          next(badRequest('paymentTermDays must be a finite number between 0 and 3650'));
           return;
         }
 
-        const now = new Date().toISOString();
-        const statusHistory = [...document.statusHistory];
-
-        // If status changed, add to history
-        if (data.status && data.status !== document.status) {
-          statusHistory.push({
-            timestamp: now,
-            fromStatus: document.status,
-            toStatus: data.status,
-            note: data.statusNote,
-          });
-        }
-
-        // Recalculate totals if items changed
-        let items = document.items;
-        let subtotal = document.subtotal;
-        let taxAmount = document.taxAmount;
-        let total = document.total;
-
-        if (data.items) {
-          items = data.items.map((item: CreateDocumentItemDto) => ({
-            id: uuidv4(),
-            description: item.description,
-            quantity: item.quantity,
-            unitPrice: item.unitPrice,
-            total: item.quantity * item.unitPrice,
-          }));
-          subtotal = items.reduce((sum: number, item: DocumentItemDto) => sum + item.total, 0);
-          const taxRate = data.taxRate ?? document.taxRate;
-          ({ taxAmount, total } = calculateTax(subtotal, taxRate));
-        }
-
-        // Recalculate due date if payment terms changed
-        let dueDate = document.dueDate;
-        if (data.paymentTermDays && data.paymentTermDays !== document.paymentTermDays) {
-          const createdAt = new Date(document.createdAt);
-          dueDate = new Date(
-            createdAt.getTime() + data.paymentTermDays * 24 * 60 * 60 * 1000
-          ).toISOString();
-        }
-
-        // Handle document number change (only allowed for drafts)
-        let documentNumber = document.documentNumber;
-        const documentNumberChanged = data.documentNumber && data.documentNumber !== document.documentNumber;
-        if (documentNumberChanged) {
-          if (document.status !== 'draft') {
-            next(badRequest('Document number can only be changed for draft documents'));
-            return;
+        const updatedDoc = await storage.withLock(async () => {
+          let found = await storage.findDocumentPathById('offer', req.params.id);
+          if (!found) {
+            found = await storage.findDocumentPathById('invoice', req.params.id);
           }
-          documentNumber = data.documentNumber!;
-        }
-
-        const updated: DocumentDto = {
-          ...document,
-          documentTitle: data.documentTitle ?? document.documentTitle,
-          documentNumber,
-          items,
-          subtotal,
-          taxRate: data.taxRate ?? document.taxRate,
-          taxAmount,
-          total,
-          paymentTermDays: data.paymentTermDays ?? document.paymentTermDays,
-          dueDate,
-          introText: data.introText ?? document.introText,
-          notesText: data.notesText ?? document.notesText,
-          footerText: data.footerText ?? document.footerText,
-          status: data.status ?? document.status,
-          statusHistory,
-          updatedAt: now,
-        };
-
-        // If customer changed, update snapshot
-        if (data.customerId && data.customerId !== document.customerId) {
-          const db = storage.getDatabase();
-          const customer = db.customers.find((c: CustomerDto) => c.id === data.customerId);
-          if (!customer) {
-            next(notFound(`Customer not found: ${data.customerId}`));
-            return;
+          if (!found) {
+            throw notFound(`Document not found: ${req.params.id}`);
           }
-          updated.customerId = data.customerId;
-          updated.customer = {
-            name: customer.name,
-            company: customer.company,
-            street: customer.address?.street ?? '',
-            postalCode: customer.address?.postalCode ?? '',
-            city: customer.address?.city ?? '',
-            country: customer.address?.country ?? '',
+
+          const document = found.document;
+          const oldFilePath = found.filePath;
+          const isFinalizedInvoice =
+            document.documentType === 'invoice' && document.status !== 'draft';
+
+          // Validate status if supplied
+          let nextStatus = document.status;
+          if (data.status !== undefined) {
+            nextStatus = assertValidStatus(document.documentType, data.status);
+            if (isFinalizedInvoice && nextStatus === 'draft') {
+              throw badRequest('Finalized invoices cannot be reverted to draft');
+            }
+          }
+
+          // Enforce immutability of finalized invoices (sent, paid, overdue, cancelled)
+          if (isFinalizedInvoice) {
+            const triesContentEdit =
+              data.items !== undefined ||
+              data.taxRate !== undefined ||
+              (data.documentNumber !== undefined && data.documentNumber !== document.documentNumber) ||
+              (data.customerId !== undefined && data.customerId !== document.customerId) ||
+              (data.paymentTermDays !== undefined && data.paymentTermDays !== document.paymentTermDays) ||
+              (data.documentTitle !== undefined && data.documentTitle !== document.documentTitle);
+            if (triesContentEdit) {
+              throw badRequest('Finalized invoices cannot be modified; only status or notes can be updated');
+            }
+          }
+
+          const now = new Date().toISOString();
+          const statusHistory = [...document.statusHistory];
+
+          if (data.status !== undefined && nextStatus !== document.status) {
+            statusHistory.push({
+              timestamp: now,
+              fromStatus: document.status,
+              toStatus: nextStatus,
+              note: data.statusNote,
+            });
+          }
+
+          let items = document.items;
+          let subtotal = document.subtotal;
+          const nextTaxRate = data.taxRate ?? document.taxRate;
+          let taxAmount = document.taxAmount;
+          let total = document.total;
+
+          if (data.items !== undefined) {
+            const validatedItems = assertDocumentItems(data.items);
+            items = validatedItems.map((item: CreateDocumentItemDto) => ({
+              id: uuidv4(),
+              description: item.description,
+              quantity: item.quantity,
+              unitPrice: item.unitPrice,
+              total: roundCurrency(item.quantity * item.unitPrice),
+            }));
+            subtotal = roundCurrency(
+              items.reduce((sum: number, item: DocumentItemDto) => sum + item.total, 0)
+            );
+            ({ taxAmount, total } = calculateTax(subtotal, nextTaxRate));
+          } else if (data.taxRate !== undefined && data.taxRate !== document.taxRate) {
+            // Recalculate tax even when items were not resent
+            ({ taxAmount, total } = calculateTax(subtotal, nextTaxRate));
+          }
+
+          // Recalculate due date if payment terms changed (including 0)
+          let dueDate = document.dueDate;
+          if (
+            data.paymentTermDays !== undefined &&
+            data.paymentTermDays !== document.paymentTermDays
+          ) {
+            const createdAt = new Date(document.createdAt);
+            dueDate = new Date(
+              createdAt.getTime() + data.paymentTermDays * 24 * 60 * 60 * 1000
+            ).toISOString();
+          }
+
+          let documentNumber = document.documentNumber;
+          const documentNumberChanged =
+            data.documentNumber !== undefined && data.documentNumber !== document.documentNumber;
+          if (documentNumberChanged) {
+            if (document.status !== 'draft') {
+              throw badRequest('Document number can only be changed for draft documents');
+            }
+            const requestedNumber = data.documentNumber as string;
+            assertSafeDocumentNumber(requestedNumber);
+            if (
+              await storage.documentNumberExists(
+                document.documentType,
+                requestedNumber,
+                document.id
+              )
+            ) {
+              throw conflict(`Document number "${requestedNumber}" already exists`);
+            }
+            documentNumber = requestedNumber;
+          }
+
+          const updated: DocumentDto = {
+            ...document,
+            documentTitle: data.documentTitle ?? document.documentTitle,
+            documentNumber,
+            items,
+            subtotal,
+            taxRate: nextTaxRate,
+            taxAmount,
+            total,
+            paymentTermDays: data.paymentTermDays ?? document.paymentTermDays,
+            dueDate,
+            introText: data.introText ?? document.introText,
+            notesText: data.notesText ?? document.notesText,
+            footerText: data.footerText ?? document.footerText,
+            status: nextStatus,
+            statusHistory,
+            updatedAt: now,
           };
-        }
 
-        // If document number changed, delete old file first
-        if (documentNumberChanged) {
-          await storage.deleteDocument(document);
-        }
-        await storage.saveDocument(updated);
-        res.json({ document: updated });
+          if (data.customerId && data.customerId !== document.customerId) {
+            const db = storage.getDatabase();
+            const customer = db.customers.find((c: CustomerDto) => c.id === data.customerId);
+            if (!customer) {
+              throw notFound(`Customer not found: ${data.customerId}`);
+            }
+            updated.customerId = data.customerId;
+            updated.customer = {
+              name: customer.name,
+              company: customer.company,
+              street: customer.address?.street ?? '',
+              postalCode: customer.address?.postalCode ?? '',
+              city: customer.address?.city ?? '',
+              country: customer.address?.country ?? '',
+            };
+          }
+
+          // Save new file BEFORE deleting old file on rename to avoid data loss
+          await storage.saveDocument(updated);
+          if (documentNumberChanged) {
+            await storage.deleteDocumentFile(document.documentType, oldFilePath);
+          }
+
+          return updated;
+        });
+
+        res.json({ document: updatedDoc });
       } catch (error) {
         next(error);
       }
@@ -452,18 +532,26 @@ export function createDocumentRoutes(storage: StorageService): Router {
     '/:id',
     async (req: Request<IdParams>, res: Response, next: NextFunction): Promise<void> => {
       try {
-        // Find existing document
-        let document = await storage.loadDocument('offer', req.params.id);
-        if (!document) {
-          document = await storage.loadDocument('invoice', req.params.id);
-        }
+        await storage.withLock(async () => {
+          let found = await storage.findDocumentPathById('offer', req.params.id);
+          if (!found) {
+            found = await storage.findDocumentPathById('invoice', req.params.id);
+          }
 
-        if (!document) {
-          next(notFound(`Document not found: ${req.params.id}`));
-          return;
-        }
+          if (!found) {
+            throw notFound(`Document not found: ${req.params.id}`);
+          }
 
-        await storage.deleteDocument(document);
+          if (
+            found.document.documentType === 'invoice' &&
+            found.document.status !== 'draft' &&
+            found.document.status !== 'cancelled'
+          ) {
+            throw badRequest('Sent, paid, or overdue invoices cannot be deleted');
+          }
+
+          await storage.deleteDocumentFile(found.document.documentType, found.filePath);
+        });
         res.status(204).send();
       } catch (error) {
         next(error);
@@ -475,92 +563,116 @@ export function createDocumentRoutes(storage: StorageService): Router {
   router.post(
     '/convert-to-invoice',
     async (
-      req: Request<object, DocumentResponseDto, { offerId: string; paymentTermDays?: number }>,
+      req: Request<object, DocumentResponseDto, ConvertOfferToInvoiceDto>,
       res: Response<DocumentResponseDto>,
       next: NextFunction
     ): Promise<void> => {
       try {
-        const { offerId, paymentTermDays } = req.body;
+        assertPlainObject(req.body);
+        const { offerId, paymentTermDays, notesText, footerText } = req.body;
 
-        if (!offerId) {
+        if (!offerId || typeof offerId !== 'string') {
           next(badRequest('offerId is required'));
           return;
         }
-
-        const offer = await storage.loadDocument('offer', offerId);
-        if (!offer) {
-          next(notFound(`Offer not found: ${offerId}`));
+        if (paymentTermDays !== undefined && (!isFiniteNumber(paymentTermDays) || paymentTermDays < 0 || paymentTermDays > 3650)) {
+          next(badRequest('paymentTermDays must be a finite number between 0 and 3650'));
           return;
         }
 
-        if (offer.documentType !== 'offer') {
-          next(badRequest('Document is not an offer'));
-          return;
-        }
+        const createdInvoice = await storage.withLock(async () => {
+          const offer = await storage.loadDocument('offer', offerId);
+          if (!offer) {
+            throw notFound(`Offer not found: ${offerId}`);
+          }
+          if (offer.documentType !== 'offer') {
+            throw badRequest('Document is not an offer');
+          }
+          if (offer.convertedToInvoiceId) {
+            throw conflict('Offer has already been converted to an invoice');
+          }
+          if (offer.status === 'cancelled') {
+            throw badRequest('Cancelled offers cannot be converted to an invoice');
+          }
 
-        const db = storage.getDatabase();
-        const settings = db.settings;
-        const now = new Date();
-        const year = now.getFullYear().toString();
+          const db = storage.getDatabase();
+          const settings = db.settings;
+          const now = new Date();
+          const year = now.getUTCFullYear().toString();
 
-        // Generate invoice number using template system
-        const invoiceNumber = generateDocumentNumber(settings, false, now);
+          const invoiceNumber = generateDocumentNumber(settings, false, now);
+          assertSafeDocumentNumber(invoiceNumber);
+          if (await storage.documentNumberExists('invoice', invoiceNumber)) {
+            throw conflict(`Generated invoice number "${invoiceNumber}" already exists`);
+          }
 
-        // Calculate new due date
-        const terms = paymentTermDays ?? offer.paymentTermDays;
-        const dueDate = new Date(now.getTime() + terms * 24 * 60 * 60 * 1000);
+          const terms = paymentTermDays ?? offer.paymentTermDays;
+          const dueDate = new Date(now.getTime() + terms * 24 * 60 * 60 * 1000);
 
-        // Create invoice from offer
-        const invoice: DocumentDto = {
-          ...offer,
-          id: uuidv4(),
-          documentType: 'invoice',
-          documentTitle: settings.labels.invoiceTitle,
-          documentNumber: invoiceNumber,
-          paymentTermDays: terms,
-          dueDate: dueDate.toISOString(),
-          status: 'draft',
-          statusHistory: [
-            {
-              timestamp: now.toISOString(),
-              fromStatus: null,
-              toStatus: 'draft',
-              note: `Converted from offer ${offer.documentNumber}`,
-            },
-          ],
-          createdAt: now.toISOString(),
-          updatedAt: now.toISOString(),
-          convertedFromOfferId: offer.id,
-        };
+          const invoice: DocumentDto = {
+            ...offer,
+            id: uuidv4(),
+            documentType: 'invoice',
+            documentTitle: settings.labels.invoiceTitle,
+            documentNumber: invoiceNumber,
+            paymentTermDays: terms,
+            dueDate: dueDate.toISOString(),
+            notesText: notesText ?? offer.notesText,
+            footerText: footerText ?? offer.footerText,
+            status: 'draft',
+            statusHistory: [
+              {
+                timestamp: now.toISOString(),
+                fromStatus: null,
+                toStatus: 'draft',
+                note: `Converted from offer ${offer.documentNumber}`,
+              },
+            ],
+            createdAt: now.toISOString(),
+            updatedAt: now.toISOString(),
+            convertedFromOfferId: offer.id,
+            convertedToInvoiceId: undefined,
+          };
 
-        // Save invoice
-        await storage.saveDocument(invoice);
+          await storage.saveDocument(invoice);
 
-        // Mark offer as accepted and link to invoice
-        const updatedOffer: DocumentDto = {
-          ...offer,
-          status: 'accepted',
-          statusHistory: [
-            ...offer.statusHistory,
-            {
-              timestamp: now.toISOString(),
-              fromStatus: offer.status,
-              toStatus: 'accepted',
-              note: `Converted to invoice ${invoiceNumber}`,
-            },
-          ],
-          updatedAt: now.toISOString(),
-          convertedToInvoiceId: invoice.id,
-        };
-        await storage.saveDocument(updatedOffer);
+          const updatedOffer: DocumentDto = {
+            ...offer,
+            status: 'accepted',
+            statusHistory: [
+              ...offer.statusHistory,
+              {
+                timestamp: now.toISOString(),
+                fromStatus: offer.status,
+                toStatus: 'accepted',
+                note: `Converted to invoice ${invoiceNumber}`,
+              },
+            ],
+            updatedAt: now.toISOString(),
+            convertedToInvoiceId: invoice.id,
+          };
 
-        // Update invoice counters (both global and per-year)
-        await storage.updateDatabase((db) => {
-          incrementCounters(db.settings, false, year);
-          db.settings.updatedAt = now.toISOString();
+          try {
+            await storage.saveDocument(updatedOffer);
+            const dbSnapshot = structuredClone(db);
+            try {
+              incrementCounters(db.settings, false, year);
+              db.settings.updatedAt = now.toISOString();
+              await storage.saveDatabase();
+            } catch (err) {
+              Object.assign(db, dbSnapshot);
+              throw err;
+            }
+          } catch (err) {
+            await storage.deleteDocument(invoice).catch(() => undefined);
+            await storage.saveDocument(offer).catch(() => undefined);
+            throw err;
+          }
+
+          return invoice;
         });
 
-        res.status(201).json({ document: invoice });
+        res.status(201).json({ document: createdInvoice });
       } catch (error) {
         next(error);
       }

@@ -3,12 +3,16 @@
  * Replaces xmlbuilder2 at runtime to avoid Node stream imports in browser/Electron renderer.
  */
 
-function escapeText(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function escapeText(s: string | undefined | null): string {
+  return (s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-function escapeAttr(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+function escapeAttr(s: string | undefined | null): string {
+  return (s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
 class XmlNode {
@@ -40,8 +44,8 @@ class XmlNode {
     return this;
   }
 
-  txt(text: string): this {
-    this.children.push(text);
+  txt(text: string | undefined | null): this {
+    this.children.push(text ?? '');
     return this;
   }
 

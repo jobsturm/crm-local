@@ -25,7 +25,6 @@
     "electron:build:win": "npm run build:all && electron-builder --win --publish never",
     "electron:build:linux": "npm run build:all && electron-builder --linux --publish never",
     "electron:publish": "npm run build:all && electron-builder --publish always",
-    "postinstall": "electron-builder install-app-deps",
     "test": "vitest",
     "test:run": "vitest run"
   },
@@ -61,6 +60,7 @@
     "productName": "Simpel CRM",
     "artifactName": "Simpel-CRM-${version}-${os}-${arch}.${ext}",
     "icon": "build/icon.png",
+    "npmRebuild": false,
     "directories": {
       "output": "release"
     },
@@ -96,7 +96,7 @@
           ]
         }
       ],
-      "hardenedRuntime": true,
+      "hardenedRuntime": false,
       "gatekeeperAssess": false
     },
     "win": {
@@ -114,6 +114,9 @@
           ]
         }
       ]
+    },
+    "portable": {
+      "artifactName": "Simpel-CRM-${version}-${os}-${arch}-portable.${ext}"
     },
     "linux": {
       "target": [

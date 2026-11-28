@@ -33,6 +33,7 @@ const settingsStore = useSettingsStore();
 
 const searchQuery = ref('');
 const showModal = ref(false);
+const savingProduct = ref(false);
 const formRef = ref<FormInst | null>(null);
 const editingProduct = ref<ProductDto | null>(null);
 const formValue = ref<CreateProductDto>({
@@ -123,20 +124,26 @@ function handleAddProduct() {
   showModal.value = true;
 }
 
-async function handleSave() {
+async function handleSave(): Promise<boolean> {
+  if (savingProduct.value) return false;
+  savingProduct.value = true;
   try {
     await formRef.value?.validate();
-    
+
     if (editingProduct.value) {
       await store.updateProduct(editingProduct.value.id, formValue.value);
     } else {
       await store.createProduct(formValue.value);
     }
-    
+
     message.success(t('products.saved'));
     showModal.value = false;
+    return true;
   } catch {
     message.error(t('products.saveFailed'));
+    return false;
+  } finally {
+    savingProduct.value = false;
   }
 }
 

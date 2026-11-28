@@ -18,9 +18,12 @@ import type {
   CustomerListResponseDto,
   CustomerResponseDto,
 } from '@crm-local/shared';
-import { notFound, badRequest } from '../middleware/error-handler.js';
+import { notFound } from '../middleware/error-handler.js';
+import {
+  assertCustomerCreatePayload,
+  assertCustomerUpdatePayload,
+} from '../utils/validation.js';
 
-// Route parameter types
 interface IdParams {
   id: string;
 }
@@ -62,13 +65,7 @@ export function createCustomerRoutes(storage: StorageService): Router {
       next: NextFunction
     ): Promise<void> => {
       try {
-        const data: CreateCustomerDto = req.body;
-
-        // Validate required fields
-        if (!data.name || !data.email) {
-          next(badRequest('Name and email are required'));
-          return;
-        }
+        const data = assertCustomerCreatePayload(req.body);
 
         const now = new Date().toISOString();
         const customer: CustomerDto = {
@@ -103,33 +100,31 @@ export function createCustomerRoutes(storage: StorageService): Router {
       next: NextFunction
     ): Promise<void> => {
       try {
-        const data: UpdateCustomerDto = req.body;
-        const db = storage.getDatabase();
-        const index = db.customers.findIndex((c: CustomerDto) => c.id === req.params.id);
-
-        if (index === -1) {
-          next(notFound(`Customer not found: ${req.params.id}`));
-          return;
-        }
-
-        const existing = db.customers[index];
-        if (!existing) {
-          next(notFound(`Customer not found: ${req.params.id}`));
-          return;
-        }
-
-        const updated: CustomerDto = {
-          ...existing,
-          ...data,
-          address: data.address ? { ...existing.address, ...data.address } : existing.address,
-          updatedAt: new Date().toISOString(),
-        };
+        const data = assertCustomerUpdatePayload(req.body);
+        let updatedCustomer: CustomerDto | null = null;
 
         await storage.updateDatabase((db) => {
-          db.customers[index] = updated;
+          const index = db.customers.findIndex((c: CustomerDto) => c.id === req.params.id);
+          const existing = index !== -1 ? db.customers[index] : undefined;
+          if (!existing) {
+            throw notFound(`Customer not found: ${req.params.id}`);
+          }
+
+          updatedCustomer = {
+            ...existing,
+            name: data.name ?? existing.name,
+            email: data.email ?? existing.email,
+            phone: data.phone ?? existing.phone,
+            company: data.company !== undefined ? data.company : existing.company,
+            notes: data.notes !== undefined ? data.notes : existing.notes,
+            address: data.address ? { ...existing.address, ...data.address } : existing.address,
+            updatedAt: new Date().toISOString(),
+          };
+
+          db.customers[index] = updatedCustomer;
         });
 
-        res.json({ customer: updated });
+        res.json({ customer: updatedCustomer as unknown as CustomerDto });
       } catch (error) {
         next(error);
       }
@@ -141,15 +136,11 @@ export function createCustomerRoutes(storage: StorageService): Router {
     '/:id',
     async (req: Request<IdParams>, res: Response, next: NextFunction): Promise<void> => {
       try {
-        const db = storage.getDatabase();
-        const index = db.customers.findIndex((c: CustomerDto) => c.id === req.params.id);
-
-        if (index === -1) {
-          next(notFound(`Customer not found: ${req.params.id}`));
-          return;
-        }
-
         await storage.updateDatabase((db) => {
+          const index = db.customers.findIndex((c: CustomerDto) => c.id === req.params.id);
+          if (index === -1) {
+            throw notFound(`Customer not found: ${req.params.id}`);
+          }
           db.customers.splice(index, 1);
         });
 

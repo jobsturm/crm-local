@@ -14,10 +14,25 @@ export const useDocumentStore = defineStore('documents', () => {
   const currentDocument = ref<DocumentDto | null>(null);
   const loading = ref(false);
   const error = ref<string | null>(null);
+  let activeFetchSeq = 0;
 
   const offers = computed(() => documents.value.filter((d) => d.documentType === 'offer'));
 
   const invoices = computed(() => documents.value.filter((d) => d.documentType === 'invoice'));
+
+  function toSummary(doc: DocumentDto): DocumentSummaryDto {
+    return {
+      id: doc.id,
+      documentType: doc.documentType,
+      documentNumber: doc.documentNumber,
+      customerId: doc.customerId,
+      customerName: doc.customer.name,
+      total: doc.total,
+      status: doc.status,
+      createdAt: doc.createdAt,
+      dueDate: doc.dueDate,
+    };
+  }
 
   async function fetchDocuments(type?: DocumentType): Promise<void> {
     loading.value = true;
@@ -33,43 +48,42 @@ export const useDocumentStore = defineStore('documents', () => {
   }
 
   async function fetchDocument(id: string): Promise<DocumentDto> {
+    const seq = ++activeFetchSeq;
     loading.value = true;
     error.value = null;
+    currentDocument.value = null;
     try {
-      currentDocument.value = await api.getDocument(id);
-      return currentDocument.value;
+      const doc = await api.getDocument(id);
+      if (seq === activeFetchSeq) {
+        currentDocument.value = doc;
+      }
+      return doc;
     } catch (e) {
-      error.value = e instanceof Error ? e.message : 'Failed to fetch document';
+      if (seq === activeFetchSeq) {
+        error.value = e instanceof Error ? e.message : 'Failed to fetch document';
+      }
       throw e;
     } finally {
-      loading.value = false;
+      if (seq === activeFetchSeq) {
+        loading.value = false;
+      }
     }
   }
 
   async function createDocument(data: CreateDocumentDto): Promise<DocumentDto> {
     const doc = await api.createDocument(data);
-    // Refresh list to include new document
-    await fetchDocuments();
+    documents.value = [toSummary(doc), ...documents.value];
+    // Refresh list in background; do not fail creation if list refresh throws
+    void fetchDocuments().catch(() => undefined);
     return doc;
   }
 
   async function updateDocument(id: string, data: UpdateDocumentDto): Promise<DocumentDto> {
     const updated = await api.updateDocument(id, data);
     currentDocument.value = updated;
-    // Update in list
     const index = documents.value.findIndex((d) => d.id === id);
     if (index !== -1) {
-      documents.value[index] = {
-        id: updated.id,
-        documentType: updated.documentType,
-        documentNumber: updated.documentNumber,
-        customerId: updated.customerId,
-        customerName: updated.customer.name,
-        total: updated.total,
-        status: updated.status,
-        createdAt: updated.createdAt,
-        dueDate: updated.dueDate,
-      };
+      documents.value[index] = toSummary(updated);
     }
     return updated;
   }
@@ -84,9 +98,24 @@ export const useDocumentStore = defineStore('documents', () => {
 
   async function convertToInvoice(offerId: string): Promise<DocumentDto> {
     const invoice = await api.convertOfferToInvoice(offerId);
-    // Refresh list to include new invoice and update offer status
-    await fetchDocuments();
+    if (currentDocument.value?.id === offerId) {
+      currentDocument.value = {
+        ...currentDocument.value,
+        status: 'accepted',
+        convertedToInvoiceId: invoice.id,
+      };
+    }
+    documents.value = [toSummary(invoice), ...documents.value];
+    void fetchDocuments().catch(() => undefined);
     return invoice;
+  }
+
+  function reset(): void {
+    activeFetchSeq++;
+    documents.value = [];
+    currentDocument.value = null;
+    loading.value = false;
+    error.value = null;
   }
 
   return {
@@ -102,5 +131,6 @@ export const useDocumentStore = defineStore('documents', () => {
     updateDocument,
     deleteDocument,
     convertToInvoice,
+    reset,
   };
 });

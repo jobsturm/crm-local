@@ -14,7 +14,7 @@ import type { DatabaseDto } from '@crm-local/shared';
 interface DatabaseV1_0_0 {
   version: string;
   customers: unknown[];
-  business: unknown | null;
+  business: unknown;
   settings: {
     currency: string;
     currencySymbol: string;
@@ -43,17 +43,23 @@ const DEFAULT_FORMAT = '{PREFIX}-{YEAR}-{NUMBER:4}';
  * Migrate database from v1.0.0 to v1.1.0
  */
 export function migrate(data: DatabaseV1_0_0): DatabaseDto {
+  const existingSettings = data.settings as DatabaseV1_0_0['settings'] & {
+    invoiceNumberFormat?: string;
+    offerNumberFormat?: string;
+    invoiceCountersByYear?: Record<string, number>;
+    offerCountersByYear?: Record<string, number>;
+  };
   return {
     ...data,
     version: '1.1.0',
     settings: {
       ...data.settings,
       // Add new template format fields with default that matches old behavior
-      invoiceNumberFormat: DEFAULT_FORMAT,
-      offerNumberFormat: DEFAULT_FORMAT,
-      // Add empty per-year counters (will be populated on first use)
-      invoiceCountersByYear: {},
-      offerCountersByYear: {},
+      invoiceNumberFormat: existingSettings.invoiceNumberFormat ?? DEFAULT_FORMAT,
+      offerNumberFormat: existingSettings.offerNumberFormat ?? DEFAULT_FORMAT,
+      // Preserve existing counters if present
+      invoiceCountersByYear: existingSettings.invoiceCountersByYear ?? {},
+      offerCountersByYear: existingSettings.offerCountersByYear ?? {},
     },
   } as unknown as DatabaseDto;
 }

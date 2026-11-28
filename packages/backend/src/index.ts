@@ -1,69 +1,144 @@
 /**
  * CRM Local Backend Server
  *
- * Express API server that handles:
- * - Customer CRUD
- * - Document (Offers/Invoices) CRUD
- * - Business info management
- * - Settings management
+ * Unified Express application factory and standalone entry point.
  */
 
-import express, { type Express } from 'express';
+import express, { type Express, type Request, type Response, type NextFunction } from 'express';
 import cors from 'cors';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createRoutes } from './routes/index.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { StorageService } from './services/storage.service.js';
-import { BackupService } from './services/backup.service.js';
+import { BackupService, type BackupServiceOptions } from './services/backup.service.js';
 
-export function createApp(storagePath: string): Express {
-  const app = express();
+export interface CreateAppOptions extends BackupServiceOptions {
+  authToken?: string;
+}
 
-  app.use(cors());
-  app.use(express.json());
+export type AppWithServices = Express & {
+  storageService: StorageService;
+  backupService: BackupService;
+};
+
+function isAllowedCorsOrigin(origin: string | undefined): boolean {
+  if (!origin || origin === 'null') return true;
+  if (origin.startsWith('file://')) return true;
+  return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+}
+
+export function createApp(storagePath: string, options: CreateAppOptions = {}): AppWithServices {
+  const app = express() as AppWithServices;
+
+  app.use(
+    cors({
+      origin: (origin, callback) => {
+        if (isAllowedCorsOrigin(origin)) {
+          callback(null, true);
+        } else {
+          callback(new Error('Not allowed by CORS'));
+        }
+      },
+    })
+  );
+
+  app.use(express.json({ limit: '5mb' }));
+
+  const authToken = options.authToken ?? process.env.CRM_AUTH_TOKEN;
+  if (authToken) {
+    app.use('/api', (req: Request, res: Response, next: NextFunction): void => {
+      if (req.header('X-CRM-Token') !== authToken) {
+        res.status(401).json({
+          statusCode: 401,
+          message: 'Unauthorized',
+          error: 'Unauthorized',
+        });
+        return;
+      }
+      next();
+    });
+  }
 
   const storageService = new StorageService(storagePath);
-  const backupService = new BackupService(storageService);
+  const backupService = new BackupService(storageService, {
+    defaultVaultPath: options.defaultVaultPath,
+    appVersion: options.appVersion,
+  });
 
   app.use('/api', createRoutes(storageService, backupService));
 
-  app.get('/health', (_req, res) => {
+  app.get('/health', (_req: Request, res: Response): void => {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
+  });
+
+  // JSON 404 for unknown API endpoints
+  app.use('/api', (_req: Request, res: Response): void => {
+    res.status(404).json({
+      statusCode: 404,
+      message: 'Endpoint not found',
+      error: 'NotFound',
+    });
   });
 
   app.use(errorHandler);
 
-  (app as Express & { storageService: StorageService; backupService: BackupService }).storageService = storageService;
-  (app as Express & { storageService: StorageService; backupService: BackupService }).backupService = backupService;
+  app.storageService = storageService;
+  app.backupService = backupService;
 
   return app;
+}
+
+export async function initializeServices(app: AppWithServices): Promise<void> {
+  await app.storageService.initialize({
+    onBeforeMigration: async () => {
+      await app.backupService.runBackup(true, 'pre-migration').catch(() => undefined);
+    },
+    onCorruptDatabase: async () => {
+      return app.backupService.recoverCorruptDatabase();
+    },
+  });
+  app.backupService.start();
 }
 
 /**
  * Start the server (only runs when this file is the entry point)
  */
 async function start(): Promise<void> {
-  const PORT = process.env.PORT ?? 3456;
+  const port = process.env.PORT ? parseInt(process.env.PORT, 10) : 3456;
   const storagePath = process.env.CRM_STORAGE_PATH ?? process.env.STORAGE_PATH ?? './data';
 
   const app = createApp(storagePath);
-  const appWithServices = app as Express & { storageService: StorageService; backupService: BackupService };
 
   try {
-    await appWithServices.storageService.initialize();
-    appWithServices.backupService.start();
+    await initializeServices(app);
 
-    app.listen(PORT, () => {
-      console.log(`🚀 CRM Backend running on http://localhost:${PORT}`);
+    const server = app.listen(port, '127.0.0.1', () => {
+      console.log(`🚀 CRM Backend running on http://127.0.0.1:${port}`);
       console.log(`📁 Storage path: ${storagePath}`);
     });
+
+    const shutdown = async (): Promise<void> => {
+      app.backupService.stop();
+      await app.backupService.waitForIdle(15_000);
+      server.close(() => process.exit(0));
+      server.closeIdleConnections();
+    };
+
+    process.on('SIGINT', () => void shutdown());
+    process.on('SIGTERM', () => void shutdown());
   } catch (error) {
     console.error('Failed to start server:', error);
     process.exit(1);
   }
 }
 
-// Only start if this is the main module
-const isMainModule = import.meta.url === `file://${process.argv[1]}`;
+const isMainModule =
+  typeof import.meta !== 'undefined' &&
+  typeof import.meta.url === 'string' &&
+  import.meta.url.startsWith('file://') &&
+  Boolean(process.argv[1]) &&
+  fileURLToPath(import.meta.url) === resolve(process.argv[1] as string);
 if (isMainModule) {
   void start();
 }

@@ -60,7 +60,7 @@ export function formatDocumentNumber(
   variables: DocumentNumberVariables
 ): string {
   return template.replace(TEMPLATE_REGEX, (match, key: string, padding?: string) => {
-    const value = variables[key as keyof DocumentNumberVariables];
+    const value = variables[key as keyof DocumentNumberVariables] as number | string | undefined;
     if (value === undefined) return match; // Keep unknown variables as-is
 
     const stringValue = String(value);
@@ -101,6 +101,33 @@ export interface TemplateValidationResult {
   variables: string[];
 }
 
+/** Characters forbidden in document numbers / filenames to prevent path traversal or OS issues */
+// eslint-disable-next-line no-control-regex
+export const ILLEGAL_FILENAME_CHARS = /[/\\<>:"|?*\x00-\x1f]/;
+
+/**
+ * Validate a generated or user-supplied document number for safe storage
+ */
+export function validateDocumentNumber(value: string): { valid: boolean; error?: string } {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed !== value) {
+    return { valid: false, error: 'Document number cannot be empty or have leading/trailing spaces' };
+  }
+  if (trimmed.length > 100) {
+    return { valid: false, error: 'Document number cannot exceed 100 characters' };
+  }
+  if (trimmed.includes('..') || trimmed.startsWith('.') || trimmed.endsWith('.')) {
+    return { valid: false, error: 'Document number cannot contain ".." or start/end with "."' };
+  }
+  if (ILLEGAL_FILENAME_CHARS.test(trimmed)) {
+    return {
+      valid: false,
+      error: 'Document number contains invalid filename characters (/ \\ < > : " | ? *)',
+    };
+  }
+  return { valid: true };
+}
+
 /**
  * Validate a document number template
  *
@@ -116,6 +143,12 @@ export function validateTemplate(template: string): TemplateValidationResult {
   if (!template || template.trim() === '') {
     errors.push('Template cannot be empty');
     return { valid: false, errors, warnings, variables };
+  }
+
+  // Check for illegal path/filename characters outside template variables
+  const withoutVars = template.replace(TEMPLATE_REGEX, '');
+  if (withoutVars.includes('..') || ILLEGAL_FILENAME_CHARS.test(withoutVars)) {
+    errors.push('Template contains invalid filename characters (/ \\ .. < > : " | ? *)');
   }
 
   // Find all variables in template

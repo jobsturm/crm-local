@@ -12,6 +12,7 @@ import { generatePDFHTMLFromTemplate } from './pdf-template';
 
 export interface PDFGenerationResult {
   success: boolean;
+  canceled?: boolean;
   filePath?: string;
   error?: string;
 }
@@ -92,7 +93,7 @@ async function generatePDFElectron(
     if (saveResult.canceled || !saveResult.filePath) {
       return {
         success: false,
-        error: 'Save operation was cancelled',
+        canceled: true,
       };
     }
 
@@ -136,8 +137,10 @@ function generatePDFBrowser(html: string): PDFGenerationResult {
   const url = URL.createObjectURL(blob);
   printWindow.location.href = url;
 
-  // Clean up and trigger print after load
+  // Clean up and trigger print after load (with fallback timeout to prevent Blob leak)
+  const revokeTimer = setTimeout(() => URL.revokeObjectURL(url), 60_000);
   printWindow.onload = (): void => {
+    clearTimeout(revokeTimer);
     URL.revokeObjectURL(url);
     printWindow.print();
   };

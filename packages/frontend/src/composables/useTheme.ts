@@ -1,21 +1,29 @@
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+import { ref, computed, watch, type ComputedRef } from 'vue';
 import { darkTheme, type GlobalTheme } from 'naive-ui';
 import type { ThemePreference } from '@crm-local/shared';
 import { useSettingsStore } from '@/stores/settings';
 
-// Singleton state to share across the app
 const themePreference = ref<ThemePreference>('system');
 const systemIsDark = ref(false);
-let mediaQuery: MediaQueryList | null = null;
 
-function handleSystemThemeChange(e: MediaQueryListEvent | MediaQueryList) {
+function handleSystemThemeChange(e: MediaQueryListEvent | MediaQueryList): void {
   systemIsDark.value = e.matches;
 }
 
-export function useTheme() {
+if (typeof window !== 'undefined') {
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  systemIsDark.value = mq.matches;
+  mq.addEventListener('change', handleSystemThemeChange);
+}
+
+export function useTheme(): {
+  themePreference: typeof themePreference;
+  resolvedTheme: ComputedRef<'light' | 'dark'>;
+  naiveTheme: ComputedRef<GlobalTheme | null>;
+  setThemePreference: (preference: ThemePreference) => Promise<void>;
+} {
   const store = useSettingsStore();
 
-  // Resolved theme (actual light/dark based on preference)
   const resolvedTheme = computed<'light' | 'dark'>(() => {
     if (themePreference.value === 'system') {
       return systemIsDark.value ? 'dark' : 'light';
@@ -23,41 +31,21 @@ export function useTheme() {
     return themePreference.value;
   });
 
-  // Naive UI theme object
   const naiveTheme = computed<GlobalTheme | null>(() => {
     return resolvedTheme.value === 'dark' ? darkTheme : null;
   });
 
-  // Initialize system theme detection
-  function initSystemThemeDetection() {
-    if (typeof window === 'undefined') return;
-    
-    mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    systemIsDark.value = mediaQuery.matches;
-    
-    // Listen for changes
-    mediaQuery.addEventListener('change', handleSystemThemeChange);
-  }
-
-  // Clean up listener
-  function cleanupSystemThemeDetection() {
-    if (mediaQuery) {
-      mediaQuery.removeEventListener('change', handleSystemThemeChange);
-    }
-  }
-
-  // Set theme preference and save to backend
-  async function setThemePreference(preference: ThemePreference) {
+  async function setThemePreference(preference: ThemePreference): Promise<void> {
+    const previous = themePreference.value;
     themePreference.value = preference;
-    
+
     try {
       await store.updateSettings({ theme: preference });
     } catch {
-      // Silently fail - theme still works locally
+      themePreference.value = previous;
     }
   }
 
-  // Sync from store when settings load
   watch(
     () => store.settings?.theme,
     (newTheme) => {
@@ -68,35 +56,21 @@ export function useTheme() {
     { immediate: true }
   );
 
-  // Apply theme class to document for any custom CSS
-  watch(resolvedTheme, (theme) => {
-    if (typeof document !== 'undefined') {
-      document.documentElement.classList.remove('light', 'dark');
-      document.documentElement.classList.add(theme);
-    }
-  }, { immediate: true });
-
-  onMounted(() => {
-    initSystemThemeDetection();
-  });
-
-  onUnmounted(() => {
-    cleanupSystemThemeDetection();
-  });
+  watch(
+    resolvedTheme,
+    (theme) => {
+      if (typeof document !== 'undefined') {
+        document.documentElement.classList.remove('light', 'dark');
+        document.documentElement.classList.add(theme);
+      }
+    },
+    { immediate: true }
+  );
 
   return {
     themePreference,
     resolvedTheme,
     naiveTheme,
     setThemePreference,
-    initSystemThemeDetection,
-    cleanupSystemThemeDetection,
   };
-}
-
-// Initialize detection immediately for SSR-safe code
-if (typeof window !== 'undefined') {
-  const mq = window.matchMedia('(prefers-color-scheme: dark)');
-  systemIsDark.value = mq.matches;
-  mq.addEventListener('change', handleSystemThemeChange);
 }

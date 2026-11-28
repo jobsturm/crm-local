@@ -12,13 +12,13 @@ function makeInvoice(overrides: Record<string, unknown> = {}): DocumentDto {
     customerId: 'cust-1',
     customer: { name: 'Test Customer', company: 'Test BV', postalCode: '1234AB', city: 'Amsterdam', country: 'NL' },
     items: [
-      { id: 'item-1', description: 'Web development', quantity: 10, unitPrice: 10000, total: 100000 },
-      { id: 'item-2', description: 'Design', quantity: 5, unitPrice: 8000, total: 40000 },
+      { id: 'item-1', description: 'Web development', quantity: 10, unitPrice: 100, total: 1000 },
+      { id: 'item-2', description: 'Design', quantity: 5, unitPrice: 80, total: 400 },
     ],
-    subtotal: 140000,
+    subtotal: 1400,
     taxRate: 21,
-    taxAmount: 29400,
-    total: 169400,
+    taxAmount: 294,
+    total: 1694,
     paymentTermDays: 14,
     dueDate: '2026-08-07T00:00:00.000Z',
     createdAt: '2026-07-24T10:00:00.000Z',
@@ -79,7 +79,7 @@ describe('generateUblXml', () => {
 
   it('uses Z tax category for zero tax rate', () => {
     const xml = generateUblXml(
-      makeInvoice({ taxRate: 0, taxAmount: 0, total: 140000 }),
+      makeInvoice({ taxRate: 0, taxAmount: 0, total: 1400 }),
       makeBusiness(),
       makeSettings(),
     );
@@ -96,10 +96,36 @@ describe('generateUblXml', () => {
     expect(() => create(xml)).not.toThrow();
   });
 
-  it('converts cents to decimal amounts', () => {
+  it('outputs exact Euro decimal amounts without dividing by 100', () => {
     const xml = generateUblXml(makeInvoice(), makeBusiness(), makeSettings());
-    expect(xml).toContain('1400.00');
-    expect(xml).not.toContain('140000');
+    expect(xml).toContain('<cbc:TaxExclusiveAmount currencyID="EUR">1400.00</cbc:TaxExclusiveAmount>');
+    expect(xml).toContain('<cbc:TaxInclusiveAmount currencyID="EUR">1694.00</cbc:TaxInclusiveAmount>');
+    expect(xml).toContain('<cbc:PriceAmount currencyID="EUR">100.00</cbc:PriceAmount>');
+  });
+
+  it('falls back to customer.name when customer.company is empty string', () => {
+    const xml = generateUblXml(
+      makeInvoice({
+        customer: { name: 'Jane Doe', company: '', postalCode: '1234AB', city: 'Amsterdam', country: 'NL' },
+      }),
+      makeBusiness(),
+      makeSettings(),
+    );
+    expect(xml).toContain('<cbc:RegistrationName>Jane Doe</cbc:RegistrationName>');
+  });
+
+  it('does not throw when optional address/bank fields are undefined', () => {
+    const xml = generateUblXml(
+      makeInvoice({
+        customer: { name: 'Minimal Customer', postalCode: undefined, city: undefined },
+      }),
+      makeBusiness({
+        address: { street: '', city: undefined, postalCode: undefined, country: undefined },
+        bankDetails: { bankName: '', accountHolder: undefined, iban: 'NL91ABNA0417164300' },
+      }),
+      makeSettings(),
+    );
+    expect(() => create(xml)).not.toThrow();
   });
 
   it('omits PartyTaxScheme when taxId is missing', () => {
@@ -134,9 +160,9 @@ describe('generateUblXml', () => {
     if (!taxExclusiveMatch?.[1] || !taxInclusiveMatch?.[1] || !taxAmountMatch?.[1]) {
       throw new Error('Expected regex matches not found in XML');
     }
-    const taxExclusive = parseFloat(taxExclusiveMatch[1] as string);
-    const taxInclusive = parseFloat(taxInclusiveMatch[1] as string);
-    const taxAmount = parseFloat(taxAmountMatch[1] as string);
+    const taxExclusive = parseFloat(taxExclusiveMatch[1]);
+    const taxInclusive = parseFloat(taxInclusiveMatch[1]);
+    const taxAmount = parseFloat(taxAmountMatch[1]);
     expect(taxInclusive).toBeCloseTo(taxExclusive + taxAmount, 2);
   });
 

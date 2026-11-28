@@ -1,7 +1,8 @@
 /**
  * API Client for CRM Backend
  *
- * All API calls go through this module.
+ * Hardened with timeouts, idempotent GET retries, session auth token,
+ * dynamic backend port refresh on restart, and safe URL encoding.
  */
 
 import type {
@@ -16,6 +17,9 @@ import type {
   SettingsDto,
   SettingsResponseDto,
   UpdateSettingsDto,
+  ChangeStoragePathResponseDto,
+  ResetDataResponseDto,
+  ValidatePathResultDto,
   DocumentDto,
   DocumentSummaryDto,
   DocumentListResponseDto,
@@ -25,7 +29,7 @@ import type {
   DocumentType,
   FinancialOverviewDto,
   FinancialOverviewResponseDto,
-  Quarter,
+  FinancialOverviewParamsDto,
   DashboardStatsDto,
   DashboardResponseDto,
   ProductDto,
@@ -33,97 +37,155 @@ import type {
   ProductResponseDto,
   CreateProductDto,
   UpdateProductDto,
+  BackupResultDto,
+  BackupInfoDto,
+  VaultStatusDto,
+  VaultRunResultDto,
+  VaultVerifyResultDto,
+  VaultRestoreResultDto,
+  VaultSnapshotReason,
 } from '@crm-local/shared';
 
-// API base URL management
-// In Electron (file: protocol), we need absolute URLs to the backend
-// In browser (with Vite proxy), we use relative URL
 let API_BASE = '/api';
+let authToken = '';
 let apiBasePromise: Promise<void> | null = null;
+let backendListenerRegistered = false;
 
-// Detect if we're running in Electron (file: protocol)
 const isElectron = typeof window !== 'undefined' && window.location.protocol === 'file:';
 
 async function initializeApiBase(): Promise<void> {
-  // Return existing promise if initialization is already in progress
   if (apiBasePromise) return apiBasePromise;
 
-  apiBasePromise = (async () => {
+  apiBasePromise = (async (): Promise<void> => {
     if (!isElectron) {
-      console.log('Browser mode: using relative API path');
       return;
     }
 
-    console.log('Electron mode: waiting for backend port...');
-    
-    // Wait for electronAPI to be available (preload script may not have run yet)
     let attempts = 0;
     while (!window.electronAPI?.getBackendPort && attempts < 100) {
-      await new Promise(resolve => setTimeout(resolve, 50));
+      await new Promise((resolve) => setTimeout(resolve, 50));
       attempts++;
     }
 
     if (window.electronAPI?.getBackendPort) {
       try {
-        const port = await window.electronAPI.getBackendPort();
-        API_BASE = `http://localhost:${port}/api`;
-        console.log(`API initialized with port from Electron: ${API_BASE}`);
+        const [port, token] = await Promise.all([
+          window.electronAPI.getBackendPort(),
+          window.electronAPI.getAuthToken().catch(() => ''),
+        ]);
+        API_BASE = `http://127.0.0.1:${port}/api`;
+        authToken = token;
+
+        if (!backendListenerRegistered) {
+          backendListenerRegistered = true;
+          window.electronAPI.onBackendEvent('backend:ready', (data) => {
+            const payload = data as { port?: number } | undefined;
+            if (payload?.port) {
+              API_BASE = `http://127.0.0.1:${payload.port}/api`;
+            }
+          });
+        }
       } catch (err) {
         console.error('Failed to get backend port:', err);
-        API_BASE = 'http://localhost:3456/api';
-        console.log(`API fallback: ${API_BASE}`);
+        API_BASE = 'http://127.0.0.1:3456/api';
       }
     } else {
-      console.warn(`electronAPI not available after ${attempts} attempts, using default`);
-      API_BASE = 'http://localhost:3456/api';
+      API_BASE = 'http://127.0.0.1:3456/api';
     }
   })();
 
   return apiBasePromise;
 }
 
-// Start initialization immediately in Electron mode
 if (isElectron) {
   void initializeApiBase();
 }
 
-async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-  // Ensure API base is initialized
+export interface RequestConfig extends RequestInit {
+  timeoutMs?: number;
+}
+
+function isNetworkFailure(err: unknown): boolean {
+  return err instanceof TypeError;
+}
+
+async function request<T>(endpoint: string, options: RequestConfig = {}): Promise<T> {
   await initializeApiBase();
 
-  const url = `${API_BASE}${endpoint}`;
+  const method = (options.method ?? 'GET').toUpperCase();
+  const isIdempotentGet = method === 'GET' || method === 'HEAD';
+  const maxRetries = isIdempotentGet ? 2 : 0;
+  const retryDelays = [300, 800];
+  const timeoutMs = options.timeoutMs ?? 15_000;
 
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-  };
+  let lastError: unknown;
 
-  // Merge additional headers if provided
-  if (options.headers) {
-    const additionalHeaders = options.headers as Record<string, string>;
-    Object.assign(headers, additionalHeaders);
-  }
-
-  const response = await fetch(url, {
-    ...options,
-    headers,
-  });
-
-  if (!response.ok) {
-    let errorBody: { error?: string } = { error: 'Unknown error' };
-    try {
-      errorBody = (await response.json()) as { error?: string };
-    } catch {
-      // Keep default error message
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const url = `${API_BASE}${endpoint}`;
+    const headers = new Headers(options.headers);
+    if (!headers.has('Content-Type')) {
+      headers.set('Content-Type', 'application/json');
     }
-    throw new Error(errorBody.error ?? `HTTP ${response.status}`);
+    if (authToken && !headers.has('X-CRM-Token')) {
+      headers.set('X-CRM-Token', authToken);
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    if (options.signal) {
+      if (options.signal.aborted) {
+        controller.abort();
+      } else {
+        options.signal.addEventListener('abort', () => controller.abort(), { once: true });
+      }
+    }
+
+    try {
+      const response = await fetch(url, {
+        ...options,
+        headers,
+        signal: controller.signal,
+      });
+
+      if (!response.ok) {
+        let errorMessage: string | undefined;
+        try {
+          const errorBody = (await response.json()) as { message?: string; error?: string };
+          errorMessage = errorBody.message || errorBody.error;
+        } catch {
+          // Non-JSON error response
+        }
+        throw new Error(errorMessage ?? `HTTP ${response.status}`);
+      }
+
+      if (response.status === 204) {
+        return undefined as T;
+      }
+
+      return (await response.json()) as T;
+    } catch (err) {
+      lastError = err;
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        throw new Error(`Request timed out (${endpoint})`);
+      }
+      if (attempt < maxRetries && isNetworkFailure(err)) {
+        await new Promise((r) => setTimeout(r, retryDelays[attempt] ?? 500));
+        // Refresh backend port in case backend restarted
+        if (isElectron && window.electronAPI?.getBackendPort) {
+          const newPort = await window.electronAPI.getBackendPort().catch(() => null);
+          if (newPort) {
+            API_BASE = `http://127.0.0.1:${newPort}/api`;
+          }
+        }
+        continue;
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
-  // Handle 204 No Content
-  if (response.status === 204) {
-    return undefined as T;
-  }
-
-  return response.json() as Promise<T>;
+  throw lastError instanceof Error ? lastError : new Error('Request failed');
 }
 
 // ============ Customers ============
@@ -134,7 +196,7 @@ export async function getCustomers(): Promise<CustomerDto[]> {
 }
 
 export async function getCustomer(id: string): Promise<CustomerDto> {
-  const res = await request<CustomerResponseDto>(`/customers/${id}`);
+  const res = await request<CustomerResponseDto>(`/customers/${encodeURIComponent(id)}`);
   return res.customer;
 }
 
@@ -147,7 +209,7 @@ export async function createCustomer(data: CreateCustomerDto): Promise<CustomerD
 }
 
 export async function updateCustomer(id: string, data: UpdateCustomerDto): Promise<CustomerDto> {
-  const res = await request<CustomerResponseDto>(`/customers/${id}`, {
+  const res = await request<CustomerResponseDto>(`/customers/${encodeURIComponent(id)}`, {
     method: 'PUT',
     body: JSON.stringify(data),
   });
@@ -155,7 +217,7 @@ export async function updateCustomer(id: string, data: UpdateCustomerDto): Promi
 }
 
 export async function deleteCustomer(id: string): Promise<void> {
-  await request<undefined>(`/customers/${id}`, { method: 'DELETE' });
+  await request<undefined>(`/customers/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 // ============ Business ============
@@ -188,38 +250,29 @@ export async function updateSettings(data: UpdateSettingsDto): Promise<SettingsD
   return res.settings;
 }
 
-interface ChangeStoragePathResponse {
-  success: boolean;
-  storagePath: string;
-  message?: string;
-}
-
 export async function changeStoragePath(
   newPath: string,
   deleteOld: boolean = false
-): Promise<ChangeStoragePathResponse> {
-  return request<ChangeStoragePathResponse>('/settings/storage-path', {
+): Promise<ChangeStoragePathResponseDto> {
+  return request<ChangeStoragePathResponseDto>('/settings/storage-path', {
     method: 'POST',
     body: JSON.stringify({ newPath, deleteOld }),
+    timeoutMs: 60_000,
   });
 }
 
-interface ResetDataResponse {
-  success: boolean;
-  message: string;
-}
-
-export async function resetAllData(confirmationText: string): Promise<ResetDataResponse> {
-  return request<ResetDataResponse>('/settings/reset', {
+export async function resetAllData(confirmationText: string): Promise<ResetDataResponseDto> {
+  return request<ResetDataResponseDto>('/settings/reset', {
     method: 'POST',
     body: JSON.stringify({ confirmationText }),
+    timeoutMs: 60_000,
   });
 }
 
 // ============ Documents ============
 
 export async function getDocuments(type?: DocumentType): Promise<DocumentSummaryDto[]> {
-  const query = type ? `?type=${type}` : '';
+  const query = type ? `?type=${encodeURIComponent(type)}` : '';
   const res = await request<DocumentListResponseDto>(`/documents${query}`);
   return res.documents;
 }
@@ -235,7 +288,7 @@ export async function getInvoices(): Promise<DocumentSummaryDto[]> {
 }
 
 export async function getDocument(id: string): Promise<DocumentDto> {
-  const res = await request<DocumentResponseDto>(`/documents/${id}`);
+  const res = await request<DocumentResponseDto>(`/documents/${encodeURIComponent(id)}`);
   return res.document;
 }
 
@@ -248,7 +301,7 @@ export async function createDocument(data: CreateDocumentDto): Promise<DocumentD
 }
 
 export async function updateDocument(id: string, data: UpdateDocumentDto): Promise<DocumentDto> {
-  const res = await request<DocumentResponseDto>(`/documents/${id}`, {
+  const res = await request<DocumentResponseDto>(`/documents/${encodeURIComponent(id)}`, {
     method: 'PUT',
     body: JSON.stringify(data),
   });
@@ -256,7 +309,7 @@ export async function updateDocument(id: string, data: UpdateDocumentDto): Promi
 }
 
 export async function deleteDocument(id: string): Promise<void> {
-  await request<undefined>(`/documents/${id}`, { method: 'DELETE' });
+  await request<undefined>(`/documents/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 export async function convertOfferToInvoice(offerId: string): Promise<DocumentDto> {
@@ -269,18 +322,11 @@ export async function convertOfferToInvoice(offerId: string): Promise<DocumentDt
 
 // ============ Financial ============
 
-export type DatePreset = 'Q1' | 'Q2' | 'Q3' | 'Q4' | 'thisYear' | 'yearToDate' | 'allTime' | 'custom';
-
-export interface FinancialOverviewParams {
-  year?: number;
-  quarter?: Quarter;
-  preset?: DatePreset;
-  startDate?: string;
-  endDate?: string;
-}
+export type DatePreset = NonNullable<FinancialOverviewParamsDto['preset']>;
+export type FinancialOverviewParams = FinancialOverviewParamsDto;
 
 export async function getFinancialOverview(
-  params?: FinancialOverviewParams
+  params?: FinancialOverviewParamsDto
 ): Promise<FinancialOverviewDto> {
   const searchParams = new URLSearchParams();
   if (params?.year !== undefined) searchParams.set('year', String(params.year));
@@ -308,7 +354,7 @@ export async function getProducts(): Promise<ProductDto[]> {
 }
 
 export async function getProduct(id: string): Promise<ProductDto> {
-  const res = await request<ProductResponseDto>(`/products/${id}`);
+  const res = await request<ProductResponseDto>(`/products/${encodeURIComponent(id)}`);
   return res.product;
 }
 
@@ -321,7 +367,7 @@ export async function createProduct(data: CreateProductDto): Promise<ProductDto>
 }
 
 export async function updateProduct(id: string, data: UpdateProductDto): Promise<ProductDto> {
-  const res = await request<ProductResponseDto>(`/products/${id}`, {
+  const res = await request<ProductResponseDto>(`/products/${encodeURIComponent(id)}`, {
     method: 'PUT',
     body: JSON.stringify(data),
   });
@@ -329,39 +375,91 @@ export async function updateProduct(id: string, data: UpdateProductDto): Promise
 }
 
 export async function deleteProduct(id: string): Promise<void> {
-  await request<undefined>(`/products/${id}`, { method: 'DELETE' });
+  await request<undefined>(`/products/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
-// ============ Backup ============
+// ============ Backup & Data Vault ============
 
-export interface BackupResult {
-  success: boolean;
-  path?: string;
-  timestamp?: string;
-  error?: string;
+export async function triggerBackup(): Promise<BackupResultDto> {
+  return request<BackupResultDto>('/backup', { method: 'POST', timeoutMs: 60_000 });
 }
 
-export interface BackupInfo {
-  backups: Array<{ timestamp: string; path: string }>;
-  lastBackupTimestamp: number | null;
-  backupPath: string;
+export async function getBackupInfo(): Promise<BackupInfoDto> {
+  return request<BackupInfoDto>('/backup');
 }
 
-export interface ValidatePathResult {
-  ok: boolean;
-  error?: 'not-writable' | 'inside-storage';
+export async function validateBackupPath(path: string): Promise<ValidatePathResultDto> {
+  return request<ValidatePathResultDto>('/backup/validate-path', {
+    method: 'POST',
+    body: JSON.stringify({ path }),
+  });
 }
 
-export async function triggerBackup(): Promise<BackupResult> {
-  return request<BackupResult>('/backup', { method: 'POST' });
+export async function getVaultStatus(): Promise<VaultStatusDto> {
+  return request<VaultStatusDto>('/vault/status');
 }
 
-export async function getBackupInfo(): Promise<BackupInfo> {
-  return request<BackupInfo>('/backup');
+export async function dismissVaultRecoveryNotice(): Promise<void> {
+  await request<{ success: boolean }>('/vault/dismiss-recovery-notice', { method: 'POST' });
 }
 
-export async function validateBackupPath(path: string): Promise<ValidatePathResult> {
-  return request<ValidatePathResult>('/backup/validate-path', {
+export async function createVaultSnapshot(
+  reason: VaultSnapshotReason = 'manual'
+): Promise<VaultRunResultDto> {
+  return request<VaultRunResultDto>('/vault/snapshot', {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+    timeoutMs: 60_000,
+  });
+}
+
+export async function verifyVault(snapshotId?: string): Promise<{ results: VaultVerifyResultDto[] }> {
+  return request<{ results: VaultVerifyResultDto[] }>('/vault/verify', {
+    method: 'POST',
+    body: JSON.stringify(snapshotId ? { snapshotId } : {}),
+    timeoutMs: 60_000,
+  });
+}
+
+export async function restoreVaultSnapshot(
+  snapshotId: string,
+  passphrase?: string
+): Promise<VaultRestoreResultDto> {
+  return request<VaultRestoreResultDto>('/vault/restore', {
+    method: 'POST',
+    body: JSON.stringify({ snapshotId, passphrase }),
+    timeoutMs: 60_000,
+  });
+}
+
+export async function enableVaultEncryption(
+  passphrase: string
+): Promise<{ ok: boolean; error?: string }> {
+  return request<{ ok: boolean; error?: string }>('/vault/encryption/enable', {
+    method: 'POST',
+    body: JSON.stringify({ passphrase }),
+    timeoutMs: 60_000,
+  });
+}
+
+export async function disableVaultEncryption(
+  passphrase: string
+): Promise<{ ok: boolean; error?: string }> {
+  return request<{ ok: boolean; error?: string }>('/vault/encryption/disable', {
+    method: 'POST',
+    body: JSON.stringify({ passphrase }),
+  });
+}
+
+export async function unlockVault(passphrase: string): Promise<{ ok: boolean }> {
+  return request<{ ok: boolean }>('/vault/encryption/unlock', {
+    method: 'POST',
+    body: JSON.stringify({ passphrase }),
+  });
+}
+
+export async function validateVaultMirrorPath(path: string): Promise<ValidatePathResultDto> {
+  return request<ValidatePathResultDto>('/vault/validate-mirror-path', {
     method: 'POST',
     body: JSON.stringify({ path }),
   });

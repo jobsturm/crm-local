@@ -14,6 +14,7 @@ import type {
   TopCustomerDto,
   DocumentDto,
 } from '@crm-local/shared';
+import { roundCurrency } from '@crm-local/shared';
 
 export function createDashboardRoutes(storage: StorageService): Router {
   const router = Router();
@@ -34,48 +35,55 @@ export function createDashboardRoutes(storage: StorageService): Router {
         const thisYear = now.getFullYear();
         const thisMonth = now.getMonth();
 
-        // Filter to non-draft/cancelled invoices for revenue calculations
         const validInvoices = allInvoices.filter(
           (inv) => inv.status !== 'draft' && inv.status !== 'cancelled'
         );
 
-        // Calculate total earnings (paid invoices only)
         const paidInvoices = allInvoices.filter((inv) => inv.status === 'paid');
 
-        const totalEarningsAllTime = paidInvoices.reduce((sum, inv) => sum + inv.total, 0);
+        const totalEarningsAllTime = roundCurrency(
+          paidInvoices.reduce((sum, inv) => sum + inv.total, 0)
+        );
 
-        const totalEarningsThisYear = paidInvoices
-          .filter((inv) => new Date(inv.createdAt).getFullYear() === thisYear)
-          .reduce((sum, inv) => sum + inv.total, 0);
+        const totalEarningsThisYear = roundCurrency(
+          paidInvoices
+            .filter((inv) => new Date(inv.createdAt).getFullYear() === thisYear)
+            .reduce((sum, inv) => sum + inv.total, 0)
+        );
 
-        const totalEarningsThisMonth = paidInvoices
-          .filter((inv) => {
-            const d = new Date(inv.createdAt);
-            return d.getFullYear() === thisYear && d.getMonth() === thisMonth;
-          })
-          .reduce((sum, inv) => sum + inv.total, 0);
+        const totalEarningsThisMonth = roundCurrency(
+          paidInvoices
+            .filter((inv) => {
+              const d = new Date(inv.createdAt);
+              return d.getFullYear() === thisYear && d.getMonth() === thisMonth;
+            })
+            .reduce((sum, inv) => sum + inv.total, 0)
+        );
 
-        // Outstanding & overdue
         const outstandingInvoices = allInvoices.filter(
           (inv) => inv.status === 'sent' || inv.status === 'overdue'
         );
-        const outstandingAmount = outstandingInvoices.reduce((sum, inv) => sum + inv.total, 0);
+        const outstandingAmount = roundCurrency(
+          outstandingInvoices.reduce((sum, inv) => sum + inv.total, 0)
+        );
 
         const overdueInvoicesList = allInvoices.filter((inv) => {
           if (inv.status === 'paid' || inv.status === 'cancelled' || inv.status === 'draft') {
             return false;
           }
-          return new Date(inv.dueDate) < now;
+          return inv.status === 'overdue' || new Date(inv.dueDate) < now;
         });
 
-        const overdueAmount = overdueInvoicesList.reduce((sum, inv) => sum + inv.total, 0);
+        const overdueAmount = roundCurrency(
+          overdueInvoicesList.reduce((sum, inv) => sum + inv.total, 0)
+        );
 
-        // Overdue invoices with details
         const overdueInvoices: OverdueInvoiceDto[] = overdueInvoicesList
           .map((inv) => {
             const dueDate = new Date(inv.dueDate);
-            const daysOverdue = Math.floor(
-              (now.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24)
+            const daysOverdue = Math.max(
+              0,
+              Math.floor((now.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24))
             );
             return {
               id: inv.id,
@@ -89,9 +97,8 @@ export function createDashboardRoutes(storage: StorageService): Router {
           .sort((a, b) => b.daysOverdue - a.daysOverdue)
           .slice(0, 5);
 
-        // Top 3 highest paid invoices
-        const topPaidInvoices: TopInvoiceDto[] = paidInvoices
-          .sort((a, b) => b.total - a.total)
+        const sortedPaidByTotal = [...paidInvoices].sort((a, b) => b.total - a.total);
+        const topPaidInvoices: TopInvoiceDto[] = sortedPaidByTotal
           .slice(0, 3)
           .map((inv) => ({
             id: inv.id,
@@ -101,7 +108,6 @@ export function createDashboardRoutes(storage: StorageService): Router {
             paidDate: findPaidDate(inv),
           }));
 
-        // Top 3 customers by revenue
         const customerRevenue = new Map<
           string,
           { id: string; name: string; company?: string; total: number; count: number }
@@ -110,7 +116,7 @@ export function createDashboardRoutes(storage: StorageService): Router {
         for (const inv of paidInvoices) {
           const existing = customerRevenue.get(inv.customerId);
           if (existing) {
-            existing.total += inv.total;
+            existing.total = roundCurrency(existing.total + inv.total);
             existing.count += 1;
           } else {
             customerRevenue.set(inv.customerId, {
@@ -134,14 +140,14 @@ export function createDashboardRoutes(storage: StorageService): Router {
             invoiceCount: c.count,
           }));
 
-        // Average invoice value
         const averageInvoiceValue =
           validInvoices.length > 0
-            ? validInvoices.reduce((sum, inv) => sum + inv.total, 0) / validInvoices.length
+            ? roundCurrency(
+                validInvoices.reduce((sum, inv) => sum + inv.total, 0) / validInvoices.length
+              )
             : 0;
 
-        // Biggest invoice ever
-        const biggestInvoice = paidInvoices.sort((a, b) => b.total - a.total)[0];
+        const biggestInvoice = sortedPaidByTotal[0];
         const biggestInvoiceEver: TopInvoiceDto | null = biggestInvoice
           ? {
               id: biggestInvoice.id,
@@ -179,8 +185,9 @@ export function createDashboardRoutes(storage: StorageService): Router {
   return router;
 }
 
-// Helper to find when an invoice was marked as paid
+// Helper to find the most recent time an invoice was marked as paid
 function findPaidDate(invoice: DocumentDto): string {
-  const paidEntry = invoice.statusHistory?.find((entry) => entry.toStatus === 'paid');
-  return paidEntry?.timestamp ?? invoice.updatedAt;
+  const paidEntries = invoice.statusHistory.filter((entry) => entry.toStatus === 'paid');
+  const latestPaid = paidEntries[paidEntries.length - 1];
+  return latestPaid ? latestPaid.timestamp : invoice.updatedAt;
 }
