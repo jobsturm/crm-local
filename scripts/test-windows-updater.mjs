@@ -103,12 +103,45 @@ async function main() {
   assertArtifacts(v2Dir, '99.0.0');
 
   // Step 1: Silently install v1 (1.4.0)
-  mkdirSync(INSTALL_DIR, { recursive: true });
-  console.log(`Installing v1.4.0 silently into ${INSTALL_DIR}...`);
-  execFileSync(v1.nsisExe, ['/S', `/D=${INSTALL_DIR}`], { stdio: 'inherit' });
+  let installDir = INSTALL_DIR;
+  mkdirSync(installDir, { recursive: true });
+  console.log(`Installing v1.4.0 silently into ${installDir}...`);
+  try {
+    execFileSync(v1.nsisExe, ['/S', '/currentuser', `/D=${installDir}`], { stdio: 'inherit' });
+  } catch (installErr) {
+    console.warn(`Silent install with /D=${installDir} failed:`, installErr?.message || installErr);
+    try {
+      const eventOut = execFileSync(
+        'powershell',
+        [
+          '-NoProfile',
+          '-Command',
+          "Get-WinEvent -FilterHashtable @{LogName='Application'; Level=2} -MaxEvents 5 | Select-Object TimeCreated, ProviderName, Message | Format-List | Out-String",
+        ],
+        { encoding: 'utf-8' }
+      );
+      console.warn('Recent Application Error events:\n', eventOut);
+    } catch {
+      // Ignore if event log query fails
+    }
 
-  const installedExe = join(INSTALL_DIR, 'Simpel CRM.exe');
-  const appUpdateYml = join(INSTALL_DIR, 'resources', 'app-update.yml');
+    console.log('Retrying silent install with default directory (/S /currentuser)...');
+    execFileSync(v1.nsisExe, ['/S', '/currentuser'], { stdio: 'inherit' });
+    const localAppData = process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local');
+    const candidates = [
+      join(localAppData, 'Programs', 'Simpel CRM'),
+      join(localAppData, 'Programs', 'simpel-crm'),
+      'C:\\Program Files\\Simpel CRM',
+    ];
+    const foundDir = candidates.find((dir) => existsSync(join(dir, 'Simpel CRM.exe')));
+    if (!foundDir) {
+      throw new Error(`Could not locate Simpel CRM.exe after default /S install. Checked: ${candidates.join(', ')}`);
+    }
+    installDir = foundDir;
+  }
+
+  const installedExe = join(installDir, 'Simpel CRM.exe');
+  const appUpdateYml = join(installDir, 'resources', 'app-update.yml');
 
   for (let i = 0; i < 30; i++) {
     if (existsSync(installedExe) && existsSync(appUpdateYml)) break;
@@ -116,7 +149,7 @@ async function main() {
   }
 
   if (!existsSync(installedExe) || !existsSync(appUpdateYml)) {
-    throw new Error(`v1.4.0 installation files not found in ${INSTALL_DIR}`);
+    throw new Error(`v1.4.0 installation files not found in ${installDir}`);
   }
 
   const initialVer = getExeVersion(installedExe);
