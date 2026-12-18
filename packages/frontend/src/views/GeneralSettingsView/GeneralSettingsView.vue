@@ -6,6 +6,7 @@ import {
   NCard,
   NFormItem,
   NInput,
+  NInputNumber,
   NButton,
   NSpace,
   NFlex,
@@ -18,6 +19,7 @@ import {
   NIcon,
   NDivider,
   NTag,
+  NCode,
   NProgress,
   NModal,
   NCheckbox,
@@ -40,6 +42,7 @@ import {
   ShieldCheckmarkOutline,
   LockClosedOutline,
   LockOpenOutline,
+  CopyOutline,
 } from '@vicons/ionicons5';
 import FlagIcon from '@/components/icons/FlagIcon.vue';
 import type {
@@ -47,6 +50,7 @@ import type {
   LanguagePreference,
   VaultStatusDto,
   VaultSnapshotSummaryDto,
+  McpStatusDto,
 } from '@crm-local/shared';
 import { useSettingsStore } from '@/stores/settings';
 import { resetAllStores } from '@/stores/reset';
@@ -117,6 +121,89 @@ const restoringSnapshot = ref<VaultSnapshotSummaryDto | null>(null);
 const restorePassphrase = ref('');
 const restoreError = ref('');
 const isRestoring = ref(false);
+
+// Local MCP Server state
+const mcpStatus = ref<McpStatusDto | null>(null);
+const mcpEnabled = ref(false);
+const mcpPort = ref(3457);
+const mcpBusy = ref(false);
+
+const mcpConfigSnippet = computed(() => {
+  const url = mcpStatus.value?.url ?? `http://127.0.0.1:${String(mcpPort.value)}/mcp`;
+  const token = mcpStatus.value?.token ?? '';
+  return JSON.stringify(
+    {
+      mcpServers: {
+        'simpel-crm': {
+          url,
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      },
+    },
+    null,
+    2
+  );
+});
+
+async function loadMcpStatus(): Promise<void> {
+  try {
+    const status = await api.getMcpStatus();
+    mcpStatus.value = status;
+    mcpEnabled.value = status.enabled;
+    mcpPort.value = status.port;
+  } catch {
+    // Non-fatal if MCP status cannot be fetched yet
+  }
+}
+
+async function handleToggleMcp(enabled: boolean): Promise<void> {
+  mcpBusy.value = true;
+  try {
+    await store.updateSettings({ mcpEnabled: enabled, mcpPort: mcpPort.value });
+    await loadMcpStatus();
+  } catch (e) {
+    mcpEnabled.value = !enabled;
+    message.error(e instanceof Error ? e.message : t('mcp.updateFailed'));
+  } finally {
+    mcpBusy.value = false;
+  }
+}
+
+async function handleApplyMcpPort(): Promise<void> {
+  mcpBusy.value = true;
+  try {
+    await store.updateSettings({ mcpPort: mcpPort.value });
+    await loadMcpStatus();
+    message.success(t('mcp.portUpdated'));
+  } catch (e) {
+    message.error(e instanceof Error ? e.message : t('mcp.updateFailed'));
+  } finally {
+    mcpBusy.value = false;
+  }
+}
+
+async function handleRegenerateMcpToken(): Promise<void> {
+  mcpBusy.value = true;
+  try {
+    mcpStatus.value = await api.regenerateMcpToken();
+    message.success(t('mcp.tokenRegenerated'));
+  } catch (e) {
+    message.error(e instanceof Error ? e.message : t('mcp.updateFailed'));
+  } finally {
+    mcpBusy.value = false;
+  }
+}
+
+async function handleCopyMcpConfig(): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(mcpConfigSnippet.value);
+    message.success(t('mcp.copied'));
+  } catch {
+    message.error(t('mcp.updateFailed'));
+  }
+}
 
 const themeOptions = computed(() => [
   { value: 'light' as ThemePreference, label: t('generalSettings.theme.light'), icon: SunnyOutline },
@@ -603,6 +690,7 @@ function confirmAndInstallUpdate(): void {
 onMounted(() => {
   void loadData();
   void loadVaultStatus();
+  void loadMcpStatus();
   hasElectron.value = !!window.electronAPI;
 });
 </script>
@@ -1010,6 +1098,96 @@ onMounted(() => {
           <NText depth="3" tag="small">
             {{ t('generalSettings.about.description') }}
           </NText>
+        </NSpace>
+      </NCard>
+
+      <NDivider />
+
+      <!-- Local MCP Server Card -->
+      <NCard :title="t('mcp.title')">
+        <template #header-extra>
+          <NTag :type="mcpStatus?.running ? 'success' : 'default'" size="small">
+            {{ mcpStatus?.running ? t('mcp.statusRunning') : t('mcp.statusStopped') }}
+          </NTag>
+        </template>
+
+        <NSpace vertical :size="16">
+          <NText depth="3">{{ t('mcp.description') }}</NText>
+
+          <NFlex justify="space-between" align="center">
+            <NText strong>{{ t('mcp.enable') }}</NText>
+            <NSwitch
+              :value="mcpEnabled"
+              :loading="mcpBusy"
+              @update:value="handleToggleMcp"
+            />
+          </NFlex>
+
+          <NAlert v-if="mcpStatus?.error" type="error">
+            {{ mcpStatus.error }}
+          </NAlert>
+
+          <NSpace v-if="mcpEnabled" vertical :size="12">
+            <NFormItem :label="t('mcp.port')" :show-feedback="false">
+              <NSpace align="center">
+                <NInputNumber
+                  v-model:value="mcpPort"
+                  :min="1024"
+                  :max="65535"
+                  :disabled="mcpBusy"
+                />
+                <NButton
+                  secondary
+                  :loading="mcpBusy"
+                  :disabled="mcpPort === mcpStatus?.port"
+                  @click="handleApplyMcpPort"
+                >
+                  {{ t('mcp.applyPort') }}
+                </NButton>
+              </NSpace>
+            </NFormItem>
+
+            <NFormItem :label="t('mcp.endpoint')" :show-feedback="false">
+              <NInput :value="mcpStatus?.url ?? ''" readonly />
+            </NFormItem>
+
+            <NFormItem :label="t('mcp.token')" :show-feedback="false">
+              <NSpace align="center">
+                <NInput
+                  :value="mcpStatus?.token ?? ''"
+                  type="password"
+                  show-password-on="click"
+                  readonly
+                />
+                <NButton secondary :loading="mcpBusy" @click="handleRegenerateMcpToken">
+                  <template #icon>
+                    <NIcon :component="RefreshOutline" />
+                  </template>
+                  {{ t('mcp.regenerateToken') }}
+                </NButton>
+              </NSpace>
+            </NFormItem>
+
+            <NFormItem :label="t('mcp.configSnippet')" :show-feedback="false">
+              <NSpace vertical :size="8">
+                <NCode :code="mcpConfigSnippet" language="json" word-wrap />
+                <NButton secondary size="small" @click="handleCopyMcpConfig">
+                  <template #icon>
+                    <NIcon :component="CopyOutline" />
+                  </template>
+                  {{ t('mcp.copyConfig') }}
+                </NButton>
+              </NSpace>
+            </NFormItem>
+
+            <NText v-if="mcpStatus?.tools.length" depth="3" tag="small">
+              {{ t('mcp.toolsSummary', { count: mcpStatus.tools.length, tools: mcpStatus.tools.join(', ') }) }}
+            </NText>
+
+            <NAlert type="info" :bordered="false">
+              {{ t('mcp.securityNote') }}
+            </NAlert>
+          </NSpace>
         </NSpace>
       </NCard>
 

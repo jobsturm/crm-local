@@ -51,6 +51,13 @@ Since the app is not signed with an Apple Developer certificate, macOS may block
 1. **Right-click** the app → **Open** → **Open** (in the dialog)
 2. Or run in Terminal: `xattr -cr /Applications/Simpel\ CRM.app`
 
+### Windows Installation Note
+
+Since the installer is not signed with a paid Windows code-signing certificate, your browser or Windows SmartScreen may warn you:
+
+1. **Browser download warning (Edge/Chrome):** Click **`...`** next to the download → **Keep** → **Show more** → **Keep anyway**
+2. **Windows SmartScreen ("Windows protected your PC"):** Click **More info** → **Run anyway**
+
 ---
 
 ## 🖼️ Screenshots

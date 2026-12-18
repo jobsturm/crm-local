@@ -133,13 +133,23 @@ Handlebars.registerHelper('replacePlaceholders', function (text: string | Handle
   return typeof text === 'string' ? result : new Handlebars.SafeString(result);
 });
 
+// Format HTML <title> without duplicating documentNumber if documentTitle already contains it
+Handlebars.registerHelper('documentHtmlTitle', (documentTitle: string | undefined, documentNumber: string | undefined) => {
+  const title = (documentTitle ?? '').trim();
+  const num = (documentNumber ?? '').trim();
+  if (!num) return title;
+  if (!title) return num;
+  if (title.includes(num)) return title;
+  return `${title} ${num}`;
+});
+
 // The Handlebars template
 const templateSource = `<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{document.documentTitle}} {{document.documentNumber}}</title>
+    <title>{{documentHtmlTitle document.documentTitle document.documentNumber}}</title>
     <style>
         * {
             margin: 0;

@@ -193,6 +193,21 @@ export function assertSettingsPayload(body: unknown): UpdateSettingsDto {
       throw badRequest(check.errors[0] ?? 'Invalid invoiceNumberFormat');
     }
   }
+  if (raw.linkTitleToDocumentNumber !== undefined && typeof raw.linkTitleToDocumentNumber !== 'boolean') {
+    throw badRequest('linkTitleToDocumentNumber must be a boolean');
+  }
+  if (raw.mcpEnabled !== undefined && typeof raw.mcpEnabled !== 'boolean') {
+    throw badRequest('mcpEnabled must be a boolean');
+  }
+  if (
+    raw.mcpPort !== undefined &&
+    (!isFiniteNumber(raw.mcpPort) || !Number.isInteger(raw.mcpPort) || raw.mcpPort < 1024 || raw.mcpPort > 65535)
+  ) {
+    throw badRequest('mcpPort must be an integer between 1024 and 65535');
+  }
+  if (raw.mcpToken !== undefined && typeof raw.mcpToken !== 'string') {
+    throw badRequest('mcpToken must be a string');
+  }
 
   return raw;
 }

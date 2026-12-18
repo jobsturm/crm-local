@@ -75,6 +75,7 @@ export async function startServer(options: StartServerOptions): Promise<ServerIn
   try {
     return await tryListen(port, 10);
   } catch (err) {
+    await app.mcpService.stop();
     app.backupService.stop();
     throw err;
   }
@@ -88,6 +89,7 @@ export async function stopServer(): Promise<void> {
   isShuttingDown = true;
 
   try {
+    await activeApp?.mcpService.stop();
     activeApp?.backupService.stop();
     await activeApp?.backupService.waitForIdle(15_000);
 

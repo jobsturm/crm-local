@@ -280,7 +280,9 @@ export function createDocumentRoutes(storage: StorageService): Router {
 
           const paymentTermDays = data.paymentTermDays ?? settings.defaultPaymentTermDays;
           const dueDate = new Date(now.getTime() + paymentTermDays * 24 * 60 * 60 * 1000);
-          const defaultTitle = isOffer ? settings.labels.offerTitle : settings.labels.invoiceTitle;
+          const baseTitle = isOffer ? settings.labels.offerTitle : settings.labels.invoiceTitle;
+          const linkTitle = settings.linkTitleToDocumentNumber ?? true;
+          const defaultTitle = linkTitle ? `${baseTitle} ${documentNumber}` : baseTitle;
 
           const initialStatus: DocumentStatus = 'draft';
           const statusHistory: StatusLogEntryDto[] = [
@@ -294,7 +296,7 @@ export function createDocumentRoutes(storage: StorageService): Router {
           const document: DocumentDto = {
             id: uuidv4(),
             documentType,
-            documentTitle: data.documentTitle ?? defaultTitle,
+            documentTitle: data.documentTitle?.trim() || defaultTitle,
             documentNumber,
             customerId: data.customerId,
             customer: {
@@ -609,11 +611,16 @@ export function createDocumentRoutes(storage: StorageService): Router {
           const terms = paymentTermDays ?? offer.paymentTermDays;
           const dueDate = new Date(now.getTime() + terms * 24 * 60 * 60 * 1000);
 
+          const linkTitle = settings.linkTitleToDocumentNumber ?? true;
+          const invoiceTitle = linkTitle
+            ? `${settings.labels.invoiceTitle} ${invoiceNumber}`
+            : settings.labels.invoiceTitle;
+
           const invoice: DocumentDto = {
             ...offer,
             id: uuidv4(),
             documentType: 'invoice',
-            documentTitle: settings.labels.invoiceTitle,
+            documentTitle: invoiceTitle,
             documentNumber: invoiceNumber,
             paymentTermDays: terms,
             dueDate: dueDate.toISOString(),

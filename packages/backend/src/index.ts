@@ -12,6 +12,7 @@ import { createRoutes } from './routes/index.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { StorageService } from './services/storage.service.js';
 import { BackupService, type BackupServiceOptions } from './services/backup.service.js';
+import { McpService } from './services/mcp.service.js';
 
 export interface CreateAppOptions extends BackupServiceOptions {
   authToken?: string;
@@ -20,6 +21,7 @@ export interface CreateAppOptions extends BackupServiceOptions {
 export type AppWithServices = Express & {
   storageService: StorageService;
   backupService: BackupService;
+  mcpService: McpService;
 };
 
 function isAllowedCorsOrigin(origin: string | undefined): boolean {
@@ -65,8 +67,11 @@ export function createApp(storagePath: string, options: CreateAppOptions = {}): 
     defaultVaultPath: options.defaultVaultPath,
     appVersion: options.appVersion,
   });
+  const mcpService = new McpService(storageService, {
+    appVersion: options.appVersion,
+  });
 
-  app.use('/api', createRoutes(storageService, backupService));
+  app.use('/api', createRoutes(storageService, backupService, mcpService));
 
   app.get('/health', (_req: Request, res: Response): void => {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
@@ -85,6 +90,7 @@ export function createApp(storagePath: string, options: CreateAppOptions = {}): 
 
   app.storageService = storageService;
   app.backupService = backupService;
+  app.mcpService = mcpService;
 
   return app;
 }
@@ -99,6 +105,7 @@ export async function initializeServices(app: AppWithServices): Promise<void> {
     },
   });
   app.backupService.start();
+  await app.mcpService.syncWithSettings();
 }
 
 /**
@@ -119,6 +126,7 @@ async function start(): Promise<void> {
     });
 
     const shutdown = async (): Promise<void> => {
+      await app.mcpService.stop();
       app.backupService.stop();
       await app.backupService.waitForIdle(15_000);
       server.close(() => process.exit(0));

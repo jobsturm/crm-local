@@ -133,6 +133,9 @@ export interface SettingsDto {
   /** Per-year invoice counters - used by {NUMBER_YEAR} */
   invoiceCountersByYear: YearCounters;
 
+  /** Whether document title is automatically linked to document number (e.g. "Invoice INV-2026-0001") */
+  linkTitleToDocumentNumber?: boolean;
+
   // === Default Texts ===
 
   /** Default intro text for new documents */
@@ -185,6 +188,17 @@ export interface SettingsDto {
   /** Encrypted sentinel string for verifying passphrase without storing it */
   vaultEncryptionCheck?: string;
 
+  // === Local MCP Server Settings ===
+
+  /** Whether the built-in local MCP server is enabled */
+  mcpEnabled?: boolean;
+
+  /** Local port for the MCP server (default: 3457) */
+  mcpPort?: number;
+
+  /** Bearer token for authenticating local MCP clients */
+  mcpToken?: string;
+
   /** Last updated timestamp */
   updatedAt: string; // ISO 8601 date string
 }
@@ -209,6 +223,9 @@ export interface UpdateSettingsDto {
   nextInvoiceNumber?: number;
   invoiceCountersByYear?: YearCounters;
 
+  // Document title linking
+  linkTitleToDocumentNumber?: boolean;
+
   // Default texts
   defaultIntroText?: string;
   defaultNotesText?: string;
@@ -230,6 +247,11 @@ export interface UpdateSettingsDto {
   vaultEncryptionEnabled?: boolean;
   vaultEncryptionSalt?: string;
   vaultEncryptionCheck?: string;
+
+  // Local MCP Server settings
+  mcpEnabled?: boolean;
+  mcpPort?: number;
+  mcpToken?: string;
 }
 
 /** DTO for settings response */
@@ -381,6 +403,9 @@ export const DEFAULT_SETTINGS: Omit<SettingsDto, 'storagePath' | 'updatedAt'> = 
   nextInvoiceNumber: 1,
   invoiceCountersByYear: {},
 
+  // Document title linking
+  linkTitleToDocumentNumber: true,
+
   // Default texts
   defaultIntroText: undefined,
   defaultNotesText: undefined,
@@ -398,4 +423,8 @@ export const DEFAULT_SETTINGS: Omit<SettingsDto, 'storagePath' | 'updatedAt'> = 
   useCustomBackupPath: false,
   vaultMirrorEnabled: false,
   vaultEncryptionEnabled: false,
+
+  // Local MCP Server settings
+  mcpEnabled: false,
+  mcpPort: 3457,
 };

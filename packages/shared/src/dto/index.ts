@@ -153,3 +153,6 @@ export type {
   BackupResultDto,
   BackupInfoDto,
 } from './vault.dto';
+
+// Local MCP Server DTOs
+export type { McpStatusDto } from './mcp.dto';

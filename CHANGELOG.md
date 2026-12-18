@@ -5,6 +5,14 @@ All notable changes to Simpel CRM will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-18
+
+### Added
+- **Built-in Local MCP Server**: Enable a localhost-only (`127.0.0.1`) Model Context Protocol server from General Settings with Bearer token authentication and copyable JSON config for AI assistants (read CRM data, manage customers, products, and draft offers/invoices)
+- **Linked Title & Document Number**: New remembered **"Same as title" / "Zelfde als titel"** checkbox next to Document Number in the document form (enabled by default), automatically syncing the document title to `"{Type} {Document Number}"`
+- **Data Vault & Stability**: Verified SHA-256 backup snapshots, optional passphrase encryption, secondary mirror sync, and hardened Electron/backend lifecycle
+- **Windows Installation Note**: Added SmartScreen instructions to README and release notes for unsigned Windows builds
+
 ## [1.4.0] - 2026-07-24
 
 ### Added

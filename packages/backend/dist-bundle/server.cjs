@@ -21826,7 +21826,7 @@ var require_application = __commonJS({
   "../../node_modules/express/lib/application.js"(exports2, module2) {
     "use strict";
     var finalhandler = require_finalhandler();
-    var Router11 = require_router();
+    var Router12 = require_router();
     var methods = require_methods();
     var middleware = require_init();
     var query = require_query();
@@ -21891,7 +21891,7 @@ var require_application = __commonJS({
     };
     app.lazyrouter = function lazyrouter() {
       if (!this._router) {
-        this._router = new Router11({
+        this._router = new Router12({
           caseSensitive: this.enabled("case sensitive routing"),
           strict: this.enabled("strict routing")
         });
@@ -23755,7 +23755,7 @@ var require_express = __commonJS({
     var mixin = require_merge_descriptors();
     var proto = require_application();
     var Route = require_route();
-    var Router11 = require_router();
+    var Router12 = require_router();
     var req = require_request();
     var res = require_response();
     exports2 = module2.exports = createApplication;
@@ -23778,7 +23778,7 @@ var require_express = __commonJS({
     exports2.request = req;
     exports2.response = res;
     exports2.Route = Route;
-    exports2.Router = Router11;
+    exports2.Router = Router12;
     exports2.json = bodyParser.json;
     exports2.query = require_query();
     exports2.raw = bodyParser.raw;
@@ -24110,13 +24110,13 @@ __export(server_entry_exports, {
 module.exports = __toCommonJS(server_entry_exports);
 
 // src/index.ts
-var import_express11 = __toESM(require_express2(), 1);
+var import_express13 = __toESM(require_express2(), 1);
 var import_cors = __toESM(require_lib3(), 1);
 var import_node_path7 = require("node:path");
 var import_node_url = require("node:url");
 
 // src/routes/index.ts
-var import_express10 = __toESM(require_express2(), 1);
+var import_express11 = __toESM(require_express2(), 1);
 
 // src/routes/customer.routes.ts
 var import_express = __toESM(require_express2(), 1);
@@ -24291,6 +24291,8 @@ var DEFAULT_SETTINGS = {
   invoiceNumberFormat: DEFAULT_DOCUMENT_NUMBER_FORMAT,
   nextInvoiceNumber: 1,
   invoiceCountersByYear: {},
+  // Document title linking
+  linkTitleToDocumentNumber: true,
   // Default texts
   defaultIntroText: void 0,
   defaultNotesText: void 0,
@@ -24306,7 +24308,10 @@ var DEFAULT_SETTINGS = {
   backupEnabled: true,
   useCustomBackupPath: false,
   vaultMirrorEnabled: false,
-  vaultEncryptionEnabled: false
+  vaultEncryptionEnabled: false,
+  // Local MCP Server settings
+  mcpEnabled: false,
+  mcpPort: 3457
 };
 
 // ../shared/src/dto/database.dto.ts
@@ -25208,6 +25213,18 @@ function assertSettingsPayload(body) {
       throw badRequest(check.errors[0] ?? "Invalid invoiceNumberFormat");
     }
   }
+  if (raw.linkTitleToDocumentNumber !== void 0 && typeof raw.linkTitleToDocumentNumber !== "boolean") {
+    throw badRequest("linkTitleToDocumentNumber must be a boolean");
+  }
+  if (raw.mcpEnabled !== void 0 && typeof raw.mcpEnabled !== "boolean") {
+    throw badRequest("mcpEnabled must be a boolean");
+  }
+  if (raw.mcpPort !== void 0 && (!isFiniteNumber(raw.mcpPort) || !Number.isInteger(raw.mcpPort) || raw.mcpPort < 1024 || raw.mcpPort > 65535)) {
+    throw badRequest("mcpPort must be an integer between 1024 and 65535");
+  }
+  if (raw.mcpToken !== void 0 && typeof raw.mcpToken !== "string") {
+    throw badRequest("mcpToken must be a string");
+  }
   return raw;
 }
 
@@ -25476,7 +25493,9 @@ function createDocumentRoutes(storage) {
           const { taxAmount, total } = calculateTax(subtotal, taxRate);
           const paymentTermDays = data.paymentTermDays ?? settings.defaultPaymentTermDays;
           const dueDate = new Date(now.getTime() + paymentTermDays * 24 * 60 * 60 * 1e3);
-          const defaultTitle = isOffer ? settings.labels.offerTitle : settings.labels.invoiceTitle;
+          const baseTitle = isOffer ? settings.labels.offerTitle : settings.labels.invoiceTitle;
+          const linkTitle = settings.linkTitleToDocumentNumber ?? true;
+          const defaultTitle = linkTitle ? `${baseTitle} ${documentNumber}` : baseTitle;
           const initialStatus = "draft";
           const statusHistory = [
             {
@@ -25488,7 +25507,7 @@ function createDocumentRoutes(storage) {
           const document2 = {
             id: v4_default(),
             documentType,
-            documentTitle: data.documentTitle ?? defaultTitle,
+            documentTitle: data.documentTitle?.trim() || defaultTitle,
             documentNumber,
             customerId: data.customerId,
             customer: {
@@ -25736,11 +25755,13 @@ function createDocumentRoutes(storage) {
           }
           const terms = paymentTermDays ?? offer.paymentTermDays;
           const dueDate = new Date(now.getTime() + terms * 24 * 60 * 60 * 1e3);
+          const linkTitle = settings.linkTitleToDocumentNumber ?? true;
+          const invoiceTitle = linkTitle ? `${settings.labels.invoiceTitle} ${invoiceNumber}` : settings.labels.invoiceTitle;
           const invoice = {
             ...offer,
             id: v4_default(),
             documentType: "invoice",
-            documentTitle: settings.labels.invoiceTitle,
+            documentTitle: invoiceTitle,
             documentNumber: invoiceNumber,
             paymentTermDays: terms,
             dueDate: dueDate.toISOString(),
@@ -27027,7 +27048,7 @@ var BackupService = class _BackupService {
 };
 
 // src/routes/settings.routes.ts
-function createSettingsRoutes(storage, backup) {
+function createSettingsRoutes(storage, backup, mcp) {
   const router = (0, import_express4.Router)();
   router.get("/", (_req, res) => {
     const db = storage.getDatabase();
@@ -27091,6 +27112,9 @@ function createSettingsRoutes(storage, backup) {
           if (data.invoiceCountersByYear !== void 0) {
             db2.settings.invoiceCountersByYear = data.invoiceCountersByYear;
           }
+          if (data.linkTitleToDocumentNumber !== void 0) {
+            db2.settings.linkTitleToDocumentNumber = data.linkTitleToDocumentNumber;
+          }
           if (data.defaultIntroText !== void 0) {
             db2.settings.defaultIntroText = data.defaultIntroText;
           }
@@ -27119,6 +27143,15 @@ function createSettingsRoutes(storage, backup) {
           if (data.vaultMirrorPath !== void 0) {
             db2.settings.vaultMirrorPath = data.vaultMirrorPath;
           }
+          if (data.mcpEnabled !== void 0) {
+            db2.settings.mcpEnabled = data.mcpEnabled;
+          }
+          if (data.mcpPort !== void 0) {
+            db2.settings.mcpPort = data.mcpPort;
+          }
+          if (data.mcpToken !== void 0) {
+            db2.settings.mcpToken = data.mcpToken;
+          }
           if (data.labels) {
             db2.settings.labels = {
               ...db2.settings.labels,
@@ -27127,6 +27160,9 @@ function createSettingsRoutes(storage, backup) {
           }
           db2.settings.updatedAt = now;
         });
+        if (mcp && (data.mcpEnabled !== void 0 || data.mcpPort !== void 0 || data.mcpToken !== void 0)) {
+          await mcp.syncWithSettings();
+        }
         const db = storage.getDatabase();
         const settings = {
           ...DEFAULT_SETTINGS,
@@ -28135,18 +28171,45 @@ function createVaultRoutes(storage, backup) {
   return router;
 }
 
-// src/routes/index.ts
-function createRoutes(storage, backup) {
+// src/routes/mcp.routes.ts
+var import_express10 = __toESM(require_express2(), 1);
+function createMcpRoutes(mcpService) {
   const router = (0, import_express10.Router)();
+  router.get("/status", async (_req, res, next) => {
+    try {
+      await mcpService.ensureToken();
+      res.json(mcpService.getStatus());
+    } catch (error) {
+      next(error);
+    }
+  });
+  router.post(
+    "/regenerate-token",
+    async (_req, res, next) => {
+      try {
+        await mcpService.regenerateToken();
+        res.json(mcpService.getStatus());
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+  return router;
+}
+
+// src/routes/index.ts
+function createRoutes(storage, backup, mcp) {
+  const router = (0, import_express11.Router)();
   router.use("/customers", createCustomerRoutes(storage));
   router.use("/documents", createDocumentRoutes(storage));
   router.use("/business", createBusinessRoutes(storage));
-  router.use("/settings", createSettingsRoutes(storage, backup));
+  router.use("/settings", createSettingsRoutes(storage, backup, mcp));
   router.use("/financial", createFinancialRoutes(storage));
   router.use("/dashboard", createDashboardRoutes(storage));
   router.use("/products", createProductRoutes(storage));
   router.use("/backup", createBackupRoutes(storage, backup));
   router.use("/vault", createVaultRoutes(storage, backup));
+  router.use("/mcp", createMcpRoutes(mcp));
   return router;
 }
 
@@ -28630,6 +28693,923 @@ var StorageService = class {
   }
 };
 
+// src/services/mcp.service.ts
+var import_express12 = __toESM(require_express2(), 1);
+var import_node_crypto4 = require("node:crypto");
+var DEFAULT_MCP_PORT = 3457;
+var MCP_PROTOCOL_VERSION = "2025-03-26";
+var MCP_TOOLS = [
+  {
+    name: "get_business_info",
+    description: "Get the business profile (company name, address, KvK, VAT ID, IBAN, contact info).",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false }
+  },
+  {
+    name: "get_dashboard_summary",
+    description: "Get high-level CRM summary metrics: customer count, document counts, revenue totals, and overdue invoices.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false }
+  },
+  {
+    name: "list_customers",
+    description: "List all customers, optionally filtered by a search query matching name, company, or email.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        search: { type: "string", description: "Optional case-insensitive search query" }
+      },
+      additionalProperties: false
+    }
+  },
+  {
+    name: "get_customer",
+    description: "Get a single customer by ID along with their documents.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "Customer ID" }
+      },
+      required: ["id"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "create_customer",
+    description: "Create a new customer in the CRM.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string", description: "Contact name (required)" },
+        email: { type: "string", description: "Email address (required)" },
+        phone: { type: "string", description: "Phone number" },
+        company: { type: "string", description: "Company name" },
+        notes: { type: "string", description: "Internal notes" },
+        address: {
+          type: "object",
+          properties: {
+            street: { type: "string" },
+            postalCode: { type: "string" },
+            city: { type: "string" },
+            state: { type: "string" },
+            country: { type: "string" }
+          }
+        }
+      },
+      required: ["name", "email"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "update_customer",
+    description: "Update an existing customer by ID.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "Customer ID (required)" },
+        name: { type: "string" },
+        email: { type: "string" },
+        phone: { type: "string" },
+        company: { type: "string" },
+        notes: { type: "string" },
+        address: {
+          type: "object",
+          properties: {
+            street: { type: "string" },
+            postalCode: { type: "string" },
+            city: { type: "string" },
+            state: { type: "string" },
+            country: { type: "string" }
+          }
+        }
+      },
+      required: ["id"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "list_products",
+    description: "List catalog products/services, optionally filtered by a search query.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        search: { type: "string", description: "Optional case-insensitive description search" }
+      },
+      additionalProperties: false
+    }
+  },
+  {
+    name: "create_product",
+    description: "Create a new catalog product/service.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        description: { type: "string", description: "Product or service description" },
+        defaultPrice: { type: "number", description: "Default unit price (non-negative)" }
+      },
+      required: ["description", "defaultPrice"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "update_product",
+    description: "Update an existing catalog product/service by ID.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "Product ID" },
+        description: { type: "string" },
+        defaultPrice: { type: "number" }
+      },
+      required: ["id"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "list_documents",
+    description: "List offers and/or invoices with optional filtering by type, status, customerId, or search text.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        type: { type: "string", enum: ["offer", "invoice"] },
+        status: { type: "string" },
+        customerId: { type: "string" },
+        search: { type: "string", description: "Matches documentNumber, documentTitle, or customer name/company" }
+      },
+      additionalProperties: false
+    }
+  },
+  {
+    name: "get_document",
+    description: "Get full details of a document by its ID or documentNumber.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "Document ID" },
+        documentNumber: { type: "string", description: "Document number (e.g. INV-2026-0001)" }
+      },
+      additionalProperties: false
+    }
+  },
+  {
+    name: "create_draft_document",
+    description: "Create a new draft offer or invoice. Respects automatic numbering and linked title settings.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        documentType: { type: "string", enum: ["offer", "invoice"] },
+        customerId: { type: "string", description: "Existing customer ID" },
+        documentTitle: { type: "string", description: "Optional custom title (auto-generated if omitted)" },
+        documentNumber: { type: "string", description: "Optional custom document number (auto-generated if omitted)" },
+        items: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              description: { type: "string" },
+              quantity: { type: "number" },
+              unitPrice: { type: "number" }
+            },
+            required: ["description", "quantity", "unitPrice"]
+          },
+          minItems: 1
+        },
+        paymentTermDays: { type: "number" },
+        taxRate: { type: "number" },
+        introText: { type: "string" },
+        notesText: { type: "string" },
+        footerText: { type: "string" }
+      },
+      required: ["documentType", "customerId", "items"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "update_draft_document",
+    description: "Update an existing draft offer or invoice. Refuses to edit non-draft documents.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "Document ID (must be in draft status)" },
+        documentTitle: { type: "string" },
+        items: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              description: { type: "string" },
+              quantity: { type: "number" },
+              unitPrice: { type: "number" }
+            },
+            required: ["description", "quantity", "unitPrice"]
+          }
+        },
+        paymentTermDays: { type: "number" },
+        taxRate: { type: "number" },
+        introText: { type: "string" },
+        notesText: { type: "string" },
+        footerText: { type: "string" }
+      },
+      required: ["id"],
+      additionalProperties: false
+    }
+  }
+];
+var MCP_RESOURCES = [
+  {
+    uri: "crm://business",
+    name: "Business Profile",
+    description: "Current business details and bank info",
+    mimeType: "application/json"
+  },
+  {
+    uri: "crm://customers",
+    name: "Customers",
+    description: "All customers in the CRM",
+    mimeType: "application/json"
+  },
+  {
+    uri: "crm://products",
+    name: "Products",
+    description: "All catalog products and services",
+    mimeType: "application/json"
+  },
+  {
+    uri: "crm://documents",
+    name: "Documents",
+    description: "Summary list of all offers and invoices",
+    mimeType: "application/json"
+  }
+];
+function generateDocumentNumber2(settings, isOffer, date = /* @__PURE__ */ new Date()) {
+  const year = date.getUTCFullYear().toString();
+  const prefix = isOffer ? settings.offerPrefix : settings.invoicePrefix;
+  const format = isOffer ? settings.offerNumberFormat : settings.invoiceNumberFormat;
+  const globalCounter = isOffer ? settings.nextOfferNumber : settings.nextInvoiceNumber;
+  const countersByYear = isOffer ? settings.offerCountersByYear : settings.invoiceCountersByYear;
+  const yearCounter = countersByYear[year] ?? 1;
+  const variables = buildDocumentNumberVariables2(prefix, globalCounter, yearCounter, date);
+  return formatDocumentNumber2(format, variables);
+}
+function incrementCounters2(settings, isOffer, year) {
+  if (isOffer) {
+    settings.nextOfferNumber++;
+    if (settings.offerCountersByYear[year] === void 0) {
+      settings.offerCountersByYear[year] = 1;
+    }
+    settings.offerCountersByYear[year]++;
+  } else {
+    settings.nextInvoiceNumber++;
+    if (settings.invoiceCountersByYear[year] === void 0) {
+      settings.invoiceCountersByYear[year] = 1;
+    }
+    settings.invoiceCountersByYear[year]++;
+  }
+}
+function safeTokenEquals(a, b) {
+  const bufA = Buffer.from(a, "utf8");
+  const bufB = Buffer.from(b, "utf8");
+  if (bufA.length !== bufB.length) return false;
+  return (0, import_node_crypto4.timingSafeEqual)(bufA, bufB);
+}
+function isLocalHostHeader(host) {
+  if (!host) return false;
+  return /^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(host.trim());
+}
+var McpService = class {
+  constructor(storage, options = {}) {
+    this.storage = storage;
+    this.appVersion = options.appVersion ?? "1.5.0";
+  }
+  server = null;
+  runningPort = null;
+  lastError = void 0;
+  appVersion;
+  /**
+   * Ensure a persistent MCP token exists in settings and return it
+   */
+  async ensureToken() {
+    const existing = this.storage.getDatabase().settings.mcpToken;
+    if (existing && existing.length >= 16) {
+      return existing;
+    }
+    const token = (0, import_node_crypto4.randomBytes)(24).toString("hex");
+    await this.storage.updateDatabase((db) => {
+      db.settings.mcpToken = token;
+      db.settings.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    });
+    return token;
+  }
+  /**
+   * Rotate the MCP Bearer token
+   */
+  async regenerateToken() {
+    const token = (0, import_node_crypto4.randomBytes)(24).toString("hex");
+    await this.storage.updateDatabase((db) => {
+      db.settings.mcpToken = token;
+      db.settings.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    });
+    return token;
+  }
+  /**
+   * Synchronize the HTTP listener state with the current database settings
+   */
+  async syncWithSettings() {
+    const settings = this.storage.getDatabase().settings;
+    const enabled = settings.mcpEnabled === true;
+    const desiredPort = settings.mcpPort ?? DEFAULT_MCP_PORT;
+    if (!enabled) {
+      await this.stop();
+      this.lastError = void 0;
+      return this.getStatus();
+    }
+    await this.ensureToken();
+    if (this.server && this.runningPort === desiredPort) {
+      return this.getStatus();
+    }
+    await this.stop();
+    await this.startOnPort(desiredPort);
+    return this.getStatus();
+  }
+  getStatus() {
+    const settings = this.storage.getDatabase().settings;
+    const enabled = settings.mcpEnabled === true;
+    const port = this.runningPort ?? settings.mcpPort ?? DEFAULT_MCP_PORT;
+    const token = settings.mcpToken ?? "";
+    return {
+      enabled,
+      running: this.server !== null,
+      port,
+      url: `http://127.0.0.1:${port}/mcp`,
+      token,
+      tools: MCP_TOOLS.map((t) => t.name),
+      error: this.lastError
+    };
+  }
+  async stop() {
+    const current = this.server;
+    this.server = null;
+    this.runningPort = null;
+    if (!current) return;
+    await new Promise((resolve4) => {
+      current.close(() => resolve4());
+      current.closeIdleConnections();
+    });
+  }
+  createExpressApp() {
+    const app = (0, import_express12.default)();
+    app.use(import_express12.default.json({ limit: "2mb" }));
+    app.use((req, res, next) => {
+      if (!isLocalHostHeader(req.header("host"))) {
+        res.status(403).json({
+          jsonrpc: "2.0",
+          id: null,
+          error: { code: -32e3, message: "Forbidden host" }
+        });
+        return;
+      }
+      const expectedToken = this.storage.getDatabase().settings.mcpToken;
+      if (!expectedToken) {
+        res.status(503).json({
+          jsonrpc: "2.0",
+          id: null,
+          error: { code: -32e3, message: "MCP token not initialized" }
+        });
+        return;
+      }
+      const authHeader = req.header("authorization");
+      const bearer = authHeader?.startsWith("Bearer ") ? authHeader.slice(7).trim() : void 0;
+      const providedToken = bearer ?? req.header("x-mcp-token") ?? "";
+      if (!providedToken || !safeTokenEquals(providedToken, expectedToken)) {
+        res.status(401).json({
+          jsonrpc: "2.0",
+          id: null,
+          error: { code: -32001, message: "Unauthorized: invalid or missing Bearer token" }
+        });
+        return;
+      }
+      next();
+    });
+    app.post("/mcp", async (req, res) => {
+      const body = req.body;
+      if (Array.isArray(body)) {
+        const responses = [];
+        for (const item of body) {
+          const result = await this.handleJsonRpc(item);
+          if (result !== null) responses.push(result);
+        }
+        if (responses.length === 0) {
+          res.status(202).end();
+          return;
+        }
+        res.json(responses);
+        return;
+      }
+      const response = await this.handleJsonRpc(body);
+      if (response === null) {
+        res.status(202).end();
+        return;
+      }
+      res.json(response);
+    });
+    app.get("/mcp", (_req, res) => {
+      res.status(405).json({
+        jsonrpc: "2.0",
+        id: null,
+        error: { code: -32e3, message: "Method Not Allowed. Use POST /mcp with JSON-RPC 2.0." }
+      });
+    });
+    app.delete("/mcp", (_req, res) => {
+      res.status(200).end();
+    });
+    return app;
+  }
+  async startOnPort(port) {
+    const app = this.createExpressApp();
+    this.lastError = void 0;
+    await new Promise((resolve4) => {
+      const candidate = app.listen(port, "127.0.0.1");
+      const onError = (err) => {
+        this.lastError = err.code === "EADDRINUSE" ? `Port ${port} is already in use` : err.message || "Failed to start local MCP server";
+        this.server = null;
+        this.runningPort = null;
+        resolve4();
+      };
+      candidate.once("error", onError);
+      candidate.once("listening", () => {
+        candidate.removeListener("error", onError);
+        this.server = candidate;
+        this.runningPort = port;
+        this.lastError = void 0;
+        console.log(`\u{1F50C} Local MCP Server listening on http://127.0.0.1:${port}/mcp`);
+        resolve4();
+      });
+    });
+  }
+  /**
+   * Handle a single JSON-RPC 2.0 MCP message (exposed publicly for unit tests)
+   */
+  async handleJsonRpc(request) {
+    const req = request;
+    if (!req || typeof req !== "object" || req.jsonrpc !== "2.0" || typeof req.method !== "string") {
+      return {
+        jsonrpc: "2.0",
+        id: null,
+        error: { code: -32600, message: "Invalid JSON-RPC 2.0 request" }
+      };
+    }
+    const id = req.id ?? null;
+    const isNotification = req.id === void 0;
+    try {
+      switch (req.method) {
+        case "initialize":
+          return {
+            jsonrpc: "2.0",
+            id,
+            result: {
+              protocolVersion: MCP_PROTOCOL_VERSION,
+              capabilities: {
+                tools: { listChanged: false },
+                resources: { subscribe: false, listChanged: false }
+              },
+              serverInfo: {
+                name: "simpel-crm",
+                version: this.appVersion
+              }
+            }
+          };
+        case "notifications/initialized":
+          return isNotification ? null : { jsonrpc: "2.0", id, result: {} };
+        case "ping":
+          return { jsonrpc: "2.0", id, result: {} };
+        case "tools/list":
+          return {
+            jsonrpc: "2.0",
+            id,
+            result: { tools: MCP_TOOLS }
+          };
+        case "tools/call": {
+          const name = typeof req.params?.name === "string" ? req.params.name : "";
+          const args = req.params?.arguments && typeof req.params.arguments === "object" ? req.params.arguments : {};
+          if (!name) {
+            return {
+              jsonrpc: "2.0",
+              id,
+              error: { code: -32602, message: "Missing tool name" }
+            };
+          }
+          try {
+            const toolResult = await this.executeTool(name, args);
+            return {
+              jsonrpc: "2.0",
+              id,
+              result: {
+                content: [{ type: "text", text: JSON.stringify(toolResult, null, 2) }],
+                isError: false
+              }
+            };
+          } catch (toolErr) {
+            return {
+              jsonrpc: "2.0",
+              id,
+              result: {
+                content: [
+                  {
+                    type: "text",
+                    text: toolErr instanceof Error ? toolErr.message : String(toolErr)
+                  }
+                ],
+                isError: true
+              }
+            };
+          }
+        }
+        case "resources/list":
+          return {
+            jsonrpc: "2.0",
+            id,
+            result: { resources: MCP_RESOURCES }
+          };
+        case "resources/read": {
+          const uri = typeof req.params?.uri === "string" ? req.params.uri : "";
+          const resourceData = await this.readResource(uri);
+          return {
+            jsonrpc: "2.0",
+            id,
+            result: {
+              contents: [
+                {
+                  uri,
+                  mimeType: "application/json",
+                  text: JSON.stringify(resourceData, null, 2)
+                }
+              ]
+            }
+          };
+        }
+        default:
+          if (isNotification) return null;
+          return {
+            jsonrpc: "2.0",
+            id,
+            error: { code: -32601, message: `Method not found: ${req.method}` }
+          };
+      }
+    } catch (err) {
+      return {
+        jsonrpc: "2.0",
+        id,
+        error: {
+          code: -32603,
+          message: err instanceof Error ? err.message : "Internal error"
+        }
+      };
+    }
+  }
+  async readResource(uri) {
+    const db = this.storage.getDatabase();
+    switch (uri) {
+      case "crm://business":
+        return db.business;
+      case "crm://customers":
+        return db.customers;
+      case "crm://products":
+        return db.products;
+      case "crm://documents": {
+        const docs = await this.storage.listDocuments();
+        return docs.map((d) => ({
+          id: d.id,
+          documentType: d.documentType,
+          documentTitle: d.documentTitle,
+          documentNumber: d.documentNumber,
+          customerId: d.customerId,
+          customerName: d.customer.company || d.customer.name,
+          total: d.total,
+          status: d.status,
+          dueDate: d.dueDate,
+          createdAt: d.createdAt
+        }));
+      }
+      default:
+        throw new Error(`Unknown resource URI: ${uri}`);
+    }
+  }
+  async executeTool(name, args) {
+    switch (name) {
+      case "get_business_info":
+        return this.storage.getDatabase().business;
+      case "get_dashboard_summary": {
+        const db = this.storage.getDatabase();
+        const docs = await this.storage.listDocuments();
+        const now = /* @__PURE__ */ new Date();
+        const invoices = docs.filter((d) => d.documentType === "invoice");
+        const offers = docs.filter((d) => d.documentType === "offer");
+        const paidInvoices = invoices.filter((d) => d.status === "paid");
+        const openInvoices = invoices.filter((d) => d.status === "sent" || d.status === "overdue");
+        const overdueInvoices = openInvoices.filter((d) => new Date(d.dueDate) < now);
+        return {
+          currency: db.settings.currency,
+          currencySymbol: db.settings.currencySymbol,
+          customerCount: db.customers.length,
+          productCount: db.products.length,
+          offerCount: offers.length,
+          invoiceCount: invoices.length,
+          totalPaidRevenue: roundCurrency(paidInvoices.reduce((s, d) => s + d.total, 0)),
+          totalOpenRevenue: roundCurrency(openInvoices.reduce((s, d) => s + d.total, 0)),
+          overdueCount: overdueInvoices.length,
+          overdueInvoices: overdueInvoices.map((d) => ({
+            id: d.id,
+            documentNumber: d.documentNumber,
+            customerName: d.customer.company || d.customer.name,
+            total: d.total,
+            dueDate: d.dueDate
+          }))
+        };
+      }
+      case "list_customers": {
+        const search = typeof args.search === "string" ? args.search.trim().toLowerCase() : "";
+        let customers = [...this.storage.getDatabase().customers];
+        if (search) {
+          customers = customers.filter(
+            (c) => c.name.toLowerCase().includes(search) || c.email.toLowerCase().includes(search) || c.company && c.company.toLowerCase().includes(search)
+          );
+        }
+        return { customers, total: customers.length };
+      }
+      case "get_customer": {
+        const id = typeof args.id === "string" ? args.id : "";
+        const customer = this.storage.getDatabase().customers.find((c) => c.id === id);
+        if (!customer) throw new Error(`Customer not found: ${id}`);
+        const docs = (await this.storage.listDocuments()).filter((d) => d.customerId === id);
+        return {
+          customer,
+          documents: docs.map((d) => ({
+            id: d.id,
+            documentType: d.documentType,
+            documentTitle: d.documentTitle,
+            documentNumber: d.documentNumber,
+            total: d.total,
+            status: d.status,
+            createdAt: d.createdAt
+          }))
+        };
+      }
+      case "create_customer": {
+        const payload = assertCustomerCreatePayload(args);
+        const now = (/* @__PURE__ */ new Date()).toISOString();
+        const customer = {
+          id: v4_default(),
+          name: payload.name,
+          email: payload.email,
+          phone: payload.phone,
+          company: payload.company,
+          address: payload.address,
+          notes: payload.notes,
+          createdAt: now,
+          updatedAt: now
+        };
+        await this.storage.updateDatabase((db) => {
+          db.customers.push(customer);
+        });
+        return { customer };
+      }
+      case "update_customer": {
+        const id = typeof args.id === "string" ? args.id : "";
+        if (!id) throw new Error("Customer id is required");
+        const payload = assertCustomerUpdatePayload(args);
+        let updated = null;
+        await this.storage.updateDatabase((db) => {
+          const idx = db.customers.findIndex((c) => c.id === id);
+          const existing = idx === -1 ? void 0 : db.customers[idx];
+          if (!existing) throw new Error(`Customer not found: ${id}`);
+          const nextCustomer = {
+            ...existing,
+            ...payload,
+            updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+          };
+          updated = nextCustomer;
+          db.customers[idx] = nextCustomer;
+        });
+        return { customer: updated };
+      }
+      case "list_products": {
+        const search = typeof args.search === "string" ? args.search.trim().toLowerCase() : "";
+        let products = [...this.storage.getDatabase().products];
+        if (search) {
+          products = products.filter((p) => p.description.toLowerCase().includes(search));
+        }
+        return { products, total: products.length };
+      }
+      case "create_product": {
+        const payload = assertProductCreatePayload(args);
+        const now = (/* @__PURE__ */ new Date()).toISOString();
+        const product = {
+          id: v4_default(),
+          description: payload.description,
+          defaultPrice: payload.defaultPrice,
+          createdAt: now,
+          updatedAt: now
+        };
+        await this.storage.updateDatabase((db) => {
+          db.products.push(product);
+        });
+        return { product };
+      }
+      case "update_product": {
+        const id = typeof args.id === "string" ? args.id : "";
+        if (!id) throw new Error("Product id is required");
+        const payload = assertProductUpdatePayload(args);
+        let updated = null;
+        await this.storage.updateDatabase((db) => {
+          const products = db.products;
+          const idx = products.findIndex((p) => p.id === id);
+          const existing = idx === -1 ? void 0 : products[idx];
+          if (!existing) throw new Error(`Product not found: ${id}`);
+          const nextProduct = {
+            ...existing,
+            ...payload,
+            updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+          };
+          updated = nextProduct;
+          products[idx] = nextProduct;
+          db.products = products;
+        });
+        return { product: updated };
+      }
+      case "list_documents": {
+        const type = args.type === "offer" || args.type === "invoice" ? args.type : void 0;
+        let docs = await this.storage.listDocuments(type);
+        if (typeof args.status === "string" && args.status) {
+          docs = docs.filter((d) => d.status === args.status);
+        }
+        if (typeof args.customerId === "string" && args.customerId) {
+          docs = docs.filter((d) => d.customerId === args.customerId);
+        }
+        if (typeof args.search === "string" && args.search.trim()) {
+          const q = args.search.trim().toLowerCase();
+          docs = docs.filter(
+            (d) => d.documentNumber.toLowerCase().includes(q) || d.documentTitle.toLowerCase().includes(q) || d.customer.name.toLowerCase().includes(q) || d.customer.company && d.customer.company.toLowerCase().includes(q)
+          );
+        }
+        return {
+          documents: docs.map((d) => ({
+            id: d.id,
+            documentType: d.documentType,
+            documentTitle: d.documentTitle,
+            documentNumber: d.documentNumber,
+            customerId: d.customerId,
+            customerName: d.customer.company || d.customer.name,
+            total: d.total,
+            status: d.status,
+            dueDate: d.dueDate,
+            createdAt: d.createdAt
+          })),
+          total: docs.length
+        };
+      }
+      case "get_document": {
+        let doc = null;
+        if (typeof args.id === "string" && args.id) {
+          doc = await this.storage.loadDocument("invoice", args.id) ?? await this.storage.loadDocument("offer", args.id);
+        } else if (typeof args.documentNumber === "string" && args.documentNumber) {
+          doc = await this.storage.loadDocumentByNumber("invoice", args.documentNumber) ?? await this.storage.loadDocumentByNumber("offer", args.documentNumber);
+        } else {
+          throw new Error("Either id or documentNumber is required");
+        }
+        if (!doc) throw new Error("Document not found");
+        return { document: doc };
+      }
+      case "create_draft_document": {
+        const documentType = assertValidDocumentType(args.documentType);
+        const customerId = typeof args.customerId === "string" ? args.customerId : "";
+        if (!customerId) throw new Error("customerId is required");
+        const validatedItems = assertDocumentItems(args.items);
+        return this.storage.withLock(async () => {
+          const db = this.storage.getDatabase();
+          const customer = db.customers.find((c) => c.id === customerId);
+          if (!customer) throw new Error(`Customer not found: ${customerId}`);
+          const settings = db.settings;
+          const now = /* @__PURE__ */ new Date();
+          const year = now.getUTCFullYear().toString();
+          const isOffer = documentType === "offer";
+          let documentNumber;
+          let shouldIncrementCounters = false;
+          if (typeof args.documentNumber === "string" && args.documentNumber.trim() !== "") {
+            documentNumber = args.documentNumber.trim();
+            assertSafeDocumentNumber(documentNumber);
+          } else {
+            documentNumber = generateDocumentNumber2(settings, isOffer, now);
+            assertSafeDocumentNumber(documentNumber);
+            shouldIncrementCounters = true;
+          }
+          if (await this.storage.documentNumberExists(documentType, documentNumber)) {
+            throw new Error(`Document number "${documentNumber}" already exists`);
+          }
+          const items = validatedItems.map((item) => ({
+            id: v4_default(),
+            description: item.description,
+            quantity: item.quantity,
+            unitPrice: item.unitPrice,
+            total: roundCurrency(item.quantity * item.unitPrice)
+          }));
+          const subtotal = roundCurrency(items.reduce((sum, item) => sum + item.total, 0));
+          const taxRate = args.taxRate !== void 0 && isFiniteNumber(args.taxRate) ? args.taxRate : settings.defaultTaxRate;
+          const { taxAmount, total } = calculateTax(subtotal, taxRate);
+          const paymentTermDays = args.paymentTermDays !== void 0 && isFiniteNumber(args.paymentTermDays) ? args.paymentTermDays : settings.defaultPaymentTermDays;
+          const dueDate = new Date(now.getTime() + paymentTermDays * 24 * 60 * 60 * 1e3);
+          const baseTitle = isOffer ? settings.labels.offerTitle : settings.labels.invoiceTitle;
+          const linkTitle = settings.linkTitleToDocumentNumber ?? true;
+          const defaultTitle = linkTitle ? `${baseTitle} ${documentNumber}` : baseTitle;
+          const customTitle = typeof args.documentTitle === "string" && args.documentTitle.trim() ? args.documentTitle.trim() : void 0;
+          const initialStatus = "draft";
+          const statusHistory = [
+            { timestamp: now.toISOString(), fromStatus: null, toStatus: initialStatus }
+          ];
+          const document2 = {
+            id: v4_default(),
+            documentType,
+            documentTitle: customTitle ?? defaultTitle,
+            documentNumber,
+            customerId,
+            customer: {
+              name: customer.name,
+              company: customer.company,
+              street: customer.address?.street ?? "",
+              postalCode: customer.address?.postalCode ?? "",
+              city: customer.address?.city ?? "",
+              country: customer.address?.country ?? ""
+            },
+            items,
+            subtotal,
+            taxRate,
+            taxAmount,
+            total,
+            paymentTermDays,
+            dueDate: dueDate.toISOString(),
+            introText: typeof args.introText === "string" ? args.introText : settings.defaultIntroText,
+            notesText: typeof args.notesText === "string" ? args.notesText : void 0,
+            footerText: typeof args.footerText === "string" ? args.footerText : settings.defaultFooterText,
+            status: initialStatus,
+            statusHistory,
+            createdAt: now.toISOString(),
+            updatedAt: now.toISOString()
+          };
+          await this.storage.saveDocument(document2);
+          if (shouldIncrementCounters) {
+            incrementCounters2(db.settings, isOffer, year);
+            db.settings.updatedAt = now.toISOString();
+            await this.storage.saveDatabase();
+          }
+          return { document: document2 };
+        });
+      }
+      case "update_draft_document": {
+        const id = typeof args.id === "string" ? args.id : "";
+        if (!id) throw new Error("Document id is required");
+        return this.storage.withLock(async () => {
+          const existing = await this.storage.loadDocument("invoice", id) ?? await this.storage.loadDocument("offer", id);
+          if (!existing) throw new Error(`Document not found: ${id}`);
+          if (existing.status !== "draft") {
+            throw new Error(
+              `Only draft documents can be edited via MCP (current status: ${existing.status})`
+            );
+          }
+          const items = args.items !== void 0 ? assertDocumentItems(args.items).map((item) => ({
+            id: v4_default(),
+            description: item.description,
+            quantity: item.quantity,
+            unitPrice: item.unitPrice,
+            total: roundCurrency(item.quantity * item.unitPrice)
+          })) : existing.items;
+          const subtotal = roundCurrency(items.reduce((sum, item) => sum + item.total, 0));
+          const taxRate = args.taxRate !== void 0 && isFiniteNumber(args.taxRate) ? args.taxRate : existing.taxRate;
+          const { taxAmount, total } = calculateTax(subtotal, taxRate);
+          const paymentTermDays = args.paymentTermDays !== void 0 && isFiniteNumber(args.paymentTermDays) ? args.paymentTermDays : existing.paymentTermDays;
+          const created = new Date(existing.createdAt);
+          const dueDate = new Date(created.getTime() + paymentTermDays * 24 * 60 * 60 * 1e3);
+          const updated = {
+            ...existing,
+            documentTitle: typeof args.documentTitle === "string" && args.documentTitle.trim() ? args.documentTitle.trim() : existing.documentTitle,
+            items,
+            subtotal,
+            taxRate,
+            taxAmount,
+            total,
+            paymentTermDays,
+            dueDate: dueDate.toISOString(),
+            introText: typeof args.introText === "string" ? args.introText : existing.introText,
+            notesText: typeof args.notesText === "string" ? args.notesText : existing.notesText,
+            footerText: typeof args.footerText === "string" ? args.footerText : existing.footerText,
+            updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+          };
+          await this.storage.saveDocument(updated);
+          return { document: updated };
+        });
+      }
+      default:
+        throw new Error(`Unknown tool: ${name}`);
+    }
+  }
+};
+
 // src/index.ts
 var import_meta = {};
 function isAllowedCorsOrigin(origin) {
@@ -28638,7 +29618,7 @@ function isAllowedCorsOrigin(origin) {
   return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 }
 function createApp(storagePath, options = {}) {
-  const app = (0, import_express11.default)();
+  const app = (0, import_express13.default)();
   app.use(
     (0, import_cors.default)({
       origin: (origin, callback) => {
@@ -28650,7 +29630,7 @@ function createApp(storagePath, options = {}) {
       }
     })
   );
-  app.use(import_express11.default.json({ limit: "5mb" }));
+  app.use(import_express13.default.json({ limit: "5mb" }));
   const authToken = options.authToken ?? process.env.CRM_AUTH_TOKEN;
   if (authToken) {
     app.use("/api", (req, res, next) => {
@@ -28670,7 +29650,10 @@ function createApp(storagePath, options = {}) {
     defaultVaultPath: options.defaultVaultPath,
     appVersion: options.appVersion
   });
-  app.use("/api", createRoutes(storageService, backupService));
+  const mcpService = new McpService(storageService, {
+    appVersion: options.appVersion
+  });
+  app.use("/api", createRoutes(storageService, backupService, mcpService));
   app.get("/health", (_req, res) => {
     res.json({ status: "ok", timestamp: (/* @__PURE__ */ new Date()).toISOString() });
   });
@@ -28684,6 +29667,7 @@ function createApp(storagePath, options = {}) {
   app.use(errorHandler);
   app.storageService = storageService;
   app.backupService = backupService;
+  app.mcpService = mcpService;
   return app;
 }
 async function initializeServices(app) {
@@ -28696,6 +29680,7 @@ async function initializeServices(app) {
     }
   });
   app.backupService.start();
+  await app.mcpService.syncWithSettings();
 }
 async function start() {
   const port = process.env.PORT ? parseInt(process.env.PORT, 10) : 3456;
@@ -28708,6 +29693,7 @@ async function start() {
       console.log(`\u{1F4C1} Storage path: ${storagePath}`);
     });
     const shutdown = async () => {
+      await app.mcpService.stop();
       app.backupService.stop();
       await app.backupService.waitForIdle(15e3);
       server2.close(() => process.exit(0));
@@ -28769,6 +29755,7 @@ async function startServer(options) {
   try {
     return await tryListen(port, 10);
   } catch (err) {
+    await app.mcpService.stop();
     app.backupService.stop();
     throw err;
   }
@@ -28777,6 +29764,7 @@ async function stopServer() {
   if (isShuttingDown) return;
   isShuttingDown = true;
   try {
+    await activeApp?.mcpService.stop();
     activeApp?.backupService.stop();
     await activeApp?.backupService.waitForIdle(15e3);
     await new Promise((resolve4) => {

@@ -44,6 +44,7 @@ import type {
   VaultVerifyResultDto,
   VaultRestoreResultDto,
   VaultSnapshotReason,
+  McpStatusDto,
 } from '@crm-local/shared';
 
 let API_BASE = '/api';
@@ -463,4 +464,14 @@ export async function validateVaultMirrorPath(path: string): Promise<ValidatePat
     method: 'POST',
     body: JSON.stringify({ path }),
   });
+}
+
+// ============ Local MCP Server ============
+
+export async function getMcpStatus(): Promise<McpStatusDto> {
+  return request<McpStatusDto>('/mcp/status');
+}
+
+export async function regenerateMcpToken(): Promise<McpStatusDto> {
+  return request<McpStatusDto>('/mcp/regenerate-token', { method: 'POST' });
 }

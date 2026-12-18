@@ -10,6 +10,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import type { StorageService } from '../services/storage.service.js';
 import { BackupService } from '../services/backup.service.js';
+import type { McpService } from '../services/mcp.service.js';
 import type {
   SettingsDto,
   UpdateSettingsDto,
@@ -30,7 +31,11 @@ interface ResetDataRequest {
   confirmationText: string;
 }
 
-export function createSettingsRoutes(storage: StorageService, backup: BackupService): Router {
+export function createSettingsRoutes(
+  storage: StorageService,
+  backup: BackupService,
+  mcp?: McpService
+): Router {
   const router = Router();
 
   // Get settings
@@ -105,6 +110,9 @@ export function createSettingsRoutes(storage: StorageService, backup: BackupServ
           if (data.invoiceCountersByYear !== undefined) {
             db.settings.invoiceCountersByYear = data.invoiceCountersByYear;
           }
+          if (data.linkTitleToDocumentNumber !== undefined) {
+            db.settings.linkTitleToDocumentNumber = data.linkTitleToDocumentNumber;
+          }
           if (data.defaultIntroText !== undefined) {
             db.settings.defaultIntroText = data.defaultIntroText;
           }
@@ -133,6 +141,15 @@ export function createSettingsRoutes(storage: StorageService, backup: BackupServ
           if (data.vaultMirrorPath !== undefined) {
             db.settings.vaultMirrorPath = data.vaultMirrorPath;
           }
+          if (data.mcpEnabled !== undefined) {
+            db.settings.mcpEnabled = data.mcpEnabled;
+          }
+          if (data.mcpPort !== undefined) {
+            db.settings.mcpPort = data.mcpPort;
+          }
+          if (data.mcpToken !== undefined) {
+            db.settings.mcpToken = data.mcpToken;
+          }
 
           if (data.labels) {
             db.settings.labels = {
@@ -143,6 +160,15 @@ export function createSettingsRoutes(storage: StorageService, backup: BackupServ
 
           db.settings.updatedAt = now;
         });
+
+        if (
+          mcp &&
+          (data.mcpEnabled !== undefined ||
+            data.mcpPort !== undefined ||
+            data.mcpToken !== undefined)
+        ) {
+          await mcp.syncWithSettings();
+        }
 
         const db = storage.getDatabase();
         const settings: SettingsDto = {

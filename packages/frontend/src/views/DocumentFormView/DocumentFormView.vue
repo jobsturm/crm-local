@@ -11,6 +11,8 @@ import {
   NSelect,
   NButton,
   NSpace,
+  NFlex,
+  NCheckbox,
   NSpin,
   NText,
   NDivider,
@@ -94,6 +96,32 @@ const formValue = ref<FormData>({
   introText: '',
   notesText: '',
   footerText: '',
+});
+
+// Track whether Titel & Documentnummer are linked (persisted in settings, defaults to true)
+const isTitleLinked = ref(true);
+
+function handleToggleTitleLink(checked: boolean): void {
+  isTitleLinked.value = checked;
+  void settingsStore.updateSettings({ linkTitleToDocumentNumber: checked }).catch(() => undefined);
+}
+
+// Compute the base document title label ("Offerte" / "Factuur" / "Quote" / "Invoice")
+const baseDocumentTitle = computed(() => {
+  const labels = settingsStore.settings?.labels;
+  if (!labels) return '';
+  return formValue.value.documentType === 'offer' ? labels.offerTitle : labels.invoiceTitle;
+});
+
+// Compute the linked title "{Type} {Documentnummer}"
+const linkedDocumentTitle = computed(() => {
+  const base = baseDocumentTitle.value;
+  if (!base) return '';
+  const effectiveNumber = formValue.value.documentNumber.trim() || documentNumberPlaceholder.value;
+  if (!effectiveNumber || effectiveNumber === t('documentForm.documentNumberPlaceholder')) {
+    return base;
+  }
+  return `${base} ${effectiveNumber}`;
 });
 
 // Track the original document for edit mode
@@ -228,7 +256,11 @@ async function handleSubmit() {
     const data: CreateDocumentDto = {
       documentType: formValue.value.documentType,
       customerId: formValue.value.customerId,
-      documentTitle: formValue.value.documentTitle || undefined,
+      // If linked and documentNumber is auto-generated, let backend build "{Type} {generatedNumber}"
+      documentTitle:
+        !isEdit.value && isTitleLinked.value && !formValue.value.documentNumber.trim()
+          ? undefined
+          : formValue.value.documentTitle || undefined,
       // Only include custom document number if user provided one
       documentNumber: formValue.value.documentNumber?.trim() || undefined,
       items: formValue.value.items.map((item) => ({
@@ -270,12 +302,17 @@ async function handleSubmit() {
   }
 }
 
-// Watch document type to update default title (including when switching between Offer and Invoice)
+// Keep documentTitle synced when linked, or update default title when switching type
 watch(
-  () => formValue.value.documentType,
-  (type) => {
+  [() => formValue.value.documentType, () => formValue.value.documentNumber, isTitleLinked, linkedDocumentTitle],
+  ([type, , linked, computedLinkedTitle]) => {
+    if (loading.value) return;
     const labels = settingsStore.settings?.labels;
     if (!labels) return;
+    if (linked) {
+      formValue.value.documentTitle = computedLinkedTitle;
+      return;
+    }
     const current = formValue.value.documentTitle?.trim();
     if (!current || current === labels.offerTitle || current === labels.invoiceTitle) {
       formValue.value.documentTitle = type === 'offer' ? labels.offerTitle : labels.invoiceTitle;
@@ -294,9 +331,13 @@ async function loadData() {
 
     // Set defaults from settings
     if (settingsStore.settings) {
+      const defaultLink = settingsStore.settings.linkTitleToDocumentNumber ?? true;
+      isTitleLinked.value = defaultLink;
       formValue.value.paymentTermDays = settingsStore.settings.defaultPaymentTermDays;
       formValue.value.taxRate = settingsStore.settings.defaultTaxRate;
-      formValue.value.documentTitle = settingsStore.settings.labels.offerTitle;
+      formValue.value.documentTitle = defaultLink
+        ? linkedDocumentTitle.value
+        : settingsStore.settings.labels.offerTitle;
       formValue.value.introText = settingsStore.settings.defaultIntroText ?? '';
       formValue.value.notesText = settingsStore.settings.defaultNotesText ?? '';
       formValue.value.footerText = settingsStore.settings.defaultFooterText ?? '';
@@ -310,6 +351,17 @@ async function loadData() {
         documentNumber: doc.documentNumber,
         status: doc.status,
       };
+      const labels = settingsStore.settings?.labels;
+      const expectedBase = labels
+        ? doc.documentType === 'offer'
+          ? labels.offerTitle
+          : labels.invoiceTitle
+        : '';
+      const expectedLinked = expectedBase ? `${expectedBase} ${doc.documentNumber}` : '';
+      isTitleLinked.value =
+        (settingsStore.settings?.linkTitleToDocumentNumber ?? true) &&
+        Boolean(expectedLinked) &&
+        doc.documentTitle === expectedLinked;
       formValue.value = {
         documentType: doc.documentType,
         customerId: doc.customerId,
@@ -392,15 +444,27 @@ onMounted(loadData);
                 </NFormItem>
 
                 <NFormItem :label="t('documentForm.documentTitle')" path="documentTitle">
-                  <NInput v-model:value="formValue.documentTitle" :placeholder="t('documentForm.documentTitlePlaceholder')" />
+                  <NInput
+                    v-model:value="formValue.documentTitle"
+                    :placeholder="t('documentForm.documentTitlePlaceholder')"
+                    :disabled="isTitleLinked"
+                  />
                 </NFormItem>
 
                 <NFormItem :label="t('documentForm.documentNumber')" path="documentNumber">
-                  <NInput
-                    v-model:value="formValue.documentNumber"
-                    :placeholder="documentNumberPlaceholder"
-                    :disabled="!canEditDocumentNumber"
-                  />
+                  <NFlex align="center" :size="12" :wrap="false">
+                    <NInput
+                      v-model:value="formValue.documentNumber"
+                      :placeholder="documentNumberPlaceholder"
+                      :disabled="!canEditDocumentNumber"
+                    />
+                    <NCheckbox
+                      :checked="isTitleLinked"
+                      @update:checked="handleToggleTitleLink"
+                    >
+                      {{ t('documentForm.sameAsTitle') }}
+                    </NCheckbox>
+                  </NFlex>
                 </NFormItem>
 
                 <NFormItem :label="t('documentForm.customer')" path="customerId">

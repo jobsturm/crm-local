@@ -187,7 +187,7 @@ jobs:
             
             ### Downloads
             - **macOS**: Download the `.dmg` file (Universal - works on Intel and Apple Silicon)
-            - **Windows**: Download the `.exe` installer
+            - **Windows**: Download the `.exe` installer *(unsigned: click **More info → Run anyway** on Windows SmartScreen)*
             - **Linux**: Download the `.AppImage` or `.deb` file
             
             ### What's New
